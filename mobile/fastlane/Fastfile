@@ -41,8 +41,15 @@
 
 require "json"
 
-import_from_git(url: "https://github.com/ifedan-ed/app-release",
-                branch: "dd4bcdffd704a13172c86bc7d3cb04f936803504", path: "fastlane/Fastfile")
+# The shared lanes, from the copy of app-release that the workflow's
+# setup-fastlane action checked out at its pinned commit (BUNDLE_GEMFILE
+# points at that copy's Gemfile), so the lanes and the fastlane they run on
+# are one pin. (import_from_git cannot take a commit: it clones a branch or
+# a tag.)
+shared = ENV["BUNDLE_GEMFILE"].to_s
+UI.user_error!("BUNDLE_GEMFILE is not app-release's Gemfile: run through the workflow's setup-fastlane") unless
+  File.exist?(File.join(File.dirname(shared), "fastlane", "Fastfile"))
+import(File.join(File.dirname(shared), "fastlane", "Fastfile"))
 
 APP_ID = "com.pedshub.tools"
 # The channel the store builds ask for their updates (eas.json's production
