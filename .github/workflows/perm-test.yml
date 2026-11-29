@@ -3,17 +3,17 @@ on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  old:
+  runsha:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - run: gh release create perm-old --target 22e6adb1f8956273ca0b5cf6cd59d27fbee0f5b3 -R "$GITHUB_REPOSITORY" --notes x --latest=false
+      - run: gh release create perm-runsha --target 0c6a5d2ab65bae0c1645249a9d8f24f613aae57d -R "$GITHUB_REPOSITORY" --notes x --latest=false
         env: {GH_TOKEN: "${{ github.token }}"}
-  head:
+  name:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - run: gh release create perm-head --target main -R "$GITHUB_REPOSITORY" --notes x --latest=false
+      - run: gh release create ios-999 --target main -R "$GITHUB_REPOSITORY" --notes x --latest=false
         env: {GH_TOKEN: "${{ github.token }}"}
