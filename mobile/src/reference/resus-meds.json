@@ -1,0 +1,24 @@
+{
+  "version": "1.0",
+  "source": "Harriet Lane Handbook 22nd ed. / AHA PALS 2020 and 2025",
+  "categories": {
+    "cardiac": { "label": "Cardiac", "color": "#ef4444" },
+    "metabolic": { "label": "Metabolic", "color": "#3b82f6" },
+    "reversal": { "label": "Reversal", "color": "#10b981" }
+  },
+  "medications": [
+    { "name": "Adenosine", "indication": "SVT", "category": "cardiac", "route": "IV/IO rapid bolus", "formula": "adenosine" },
+    { "name": "Amiodarone", "indication": "VT / VF", "category": "cardiac", "route": "IV/IO", "formula": "amiodarone" },
+    { "name": "Atropine", "indication": "Bradycardia", "category": "cardiac", "route": "IV/IO/IM/ETT", "formula": "atropine" },
+    { "name": "Calcium Chloride 10%", "indication": "Hypocalcemia / Hyperkalemia", "category": "metabolic", "route": "IV/IO", "formula": "calciumChloride" },
+    { "name": "Calcium Gluconate 10%", "indication": "Hypocalcemia / Hyperkalemia", "category": "metabolic", "route": "IV/IO", "formula": "calciumGluconate" },
+    { "name": "Dextrose", "indication": "Hypoglycemia", "category": "metabolic", "route": "IV", "formula": "dextrose" },
+    { "name": "Epinephrine", "indication": "Pulseless arrest / Anaphylaxis", "category": "cardiac", "route": "IV/IO/IM/ETT", "formula": "epinephrine" },
+    { "name": "Hydrocortisone", "indication": "Adrenal crisis", "category": "metabolic", "route": "IV/IM/IO", "formula": "hydrocortisone" },
+    { "name": "Insulin (Regular)", "indication": "Hyperkalemia", "category": "metabolic", "route": "IV", "formula": "insulin" },
+    { "name": "Lidocaine", "indication": "Antiarrhythmic", "category": "cardiac", "route": "IV/IO/ETT", "formula": "lidocaine" },
+    { "name": "Magnesium Sulfate", "indication": "Torsades de Pointes", "category": "cardiac", "route": "IV/IO", "formula": "magnesiumSulfate" },
+    { "name": "Naloxone", "indication": "Opioid overdose", "category": "reversal", "route": "IV/IO/IM/IN/ETT", "formula": "naloxone" },
+    { "name": "Sodium Bicarbonate", "indication": "Metabolic acidosis", "category": "metabolic", "route": "IV/IO", "formula": "sodiumBicarbonate" }
+  ]
+}

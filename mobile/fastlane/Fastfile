@@ -1,0 +1,222 @@
+# Store builds of PedsHub Tools, made on GitHub's runners (.github/workflows/
+# phone-apps.yml in the public copy of the app; how it is made and run:
+# RELEASING.md, "Store builds on GitHub").
+#
+#   bundle exec fastlane ios release
+#   bundle exec fastlane android release
+#
+# The signing, the checks of a signed build and the uploads are the shared
+# lanes of github.com/ifedan-ed/app-release (imported below, pinned to one
+# commit so a change there never alters a build unasked): signing,
+# verify_ipa and testflight_upload for iOS, signed_build and play_upload for
+# Android. What is this app's own, because it is Expo's or the stores':
+#
+#   1. the next build number, from the store itself: one above the highest
+#      the store has ever seen for the app (App Store Connect's builds,
+#      every Google Play bundle and track), so a number is never reused
+#      whichever machine made the last build. EAS's own counter (eas.json,
+#      appVersionSource "remote") is not read or raised: an EAS build after
+#      these would start from its old number and be refused.
+#   2. the over-the-air update channel, written into the native config
+#      (CHANNEL, as eas.json's production profile sets it), since only EAS
+#      Build does that by itself. The runtime version is not written here:
+#      the workflow computes the fingerprint before prebuild and hands it in
+#      as EXPO_UPDATES_FINGERPRINT_OVERRIDE, exactly as EAS Build does.
+#      With STORE_VERSION set, the store version (CFBundleShortVersionString,
+#      versionName) becomes that instead of the app config's: a new
+#      TestFlight build of the same native layer once the config's version
+#      is out in the App Store, whose train is closed to new builds. The
+#      runtime is untouched by it, since it was computed before.
+#   3. the build itself with Expo's CocoaPods workspace (the shared build
+#      lane archives a plain project), and the Android bundle's signer
+#      checked against ANDROID_CERT_SHA256 (the shared verify_apk reads
+#      APKs; Play takes a bundle).
+#   4. with UPLOAD=true, the upload: TestFlight (nothing is sent for App
+#      Review), or the Google Play track PLAY_TRACK as PLAY_RELEASE_STATUS.
+#
+# Every setting is read from one environment variable, and a missing one
+# stops the lane with its name (required_env, the shared lanes'): no
+# defaults that could build the wrong app or upload somewhere unintended.
+# STORE_VERSION alone may be empty, and then means the app config's version.
+
+require "json"
+
+import_from_git(url: "https://github.com/ifedan-ed/app-release",
+                branch: "dd4bcdffd704a13172c86bc7d3cb04f936803504", path: "fastlane/Fastfile")
+
+APP_ID = "com.pedshub.tools"
+# The channel the store builds ask for their updates (eas.json's production
+# profile; scripts/safe-update.mjs publishes to it).
+CHANNEL = "production"
+TEAM_ID = "BCNM824X74"
+MOBILE = File.expand_path("..", __dir__)
+
+def upload?
+  case required_env("UPLOAD")
+  when "true" then true
+  when "false" then false
+  else UI.user_error!("UPLOAD must be true or false")
+  end
+end
+
+# The store version to write, or nil to keep the app config's.
+def store_version
+  v = ENV["STORE_VERSION"].to_s.strip
+  return nil if v.empty?
+  UI.user_error!("STORE_VERSION must look like 1.2.3, not #{v}") unless v.match?(/\A\d+\.\d+\.\d+\z/)
+  v
+end
+
+# Writes "key=value" to the job's outputs, so the run's summary and its
+# record of the build show what each build got.
+def report(key, value)
+  out = ENV["GITHUB_OUTPUT"].to_s
+  File.open(out, "a") { |f| f.puts("#{key}=#{value}") } unless out.empty?
+  UI.message("#{key}: #{value}")
+end
+
+platform :ios do
+  desc "Build the iPhone app (App Store signing) and, with UPLOAD=true, upload it to TestFlight"
+  lane :release do
+    app_store_connect_api_key(
+      key_id: required_env("ASC_KEY_ID"),
+      issuer_id: required_env("ASC_ISSUER_ID"),
+      key_content: required_env("ASC_KEY_P8"),
+    )
+
+    # 1. One above every build App Store Connect has for this app, of any
+    # version: Apple refuses a number already used, and builds of an older
+    # version still count for a reader comparing numbers.
+    asc_app = Spaceship::ConnectAPI::App.find(APP_ID) || UI.user_error!("no App Store Connect app #{APP_ID}")
+    builds = Spaceship::ConnectAPI::Build.all(app_id: asc_app.id, sort: "-uploadedDate", limit: 200)
+    build_number = (builds.map { |b| b.version.to_i }.max || 0) + 1
+    report("build_number", build_number)
+
+    ios_dir = File.join(MOBILE, "ios")
+    workspace = Dir[File.join(ios_dir, "*.xcworkspace")].first || UI.user_error!("no workspace: run expo prebuild first")
+    scheme = File.basename(workspace, ".xcworkspace")
+    project = File.join(ios_dir, "#{scheme}.xcodeproj")
+    info_plist = File.join(ios_dir, scheme, "Info.plist")
+    expo_plist = File.join(ios_dir, scheme, "Supporting", "Expo.plist")
+
+    set_info_plist_value(path: info_plist, key: "CFBundleVersion", value: build_number.to_s)
+    if (v = store_version)
+      set_info_plist_value(path: info_plist, key: "CFBundleShortVersionString", value: v)
+    end
+    report("version", get_info_plist_value(path: info_plist, key: "CFBundleShortVersionString"))
+    # 2. The update channel, as EAS Build writes it (EXUpdatesRequestHeaders).
+    plist = Xcodeproj::Plist.read_from_path(expo_plist)
+    plist["EXUpdatesRequestHeaders"] = { "expo-channel-name" => CHANNEL }
+    Xcodeproj::Plist.write_to_path(plist, expo_plist)
+
+    # Signing (shared): a keychain of the run's own with the distribution
+    # certificate, and the App Store profile for the app's identifier,
+    # fetched through the App Store Connect API (the valid one EAS made is
+    # reused; renew: false).
+    profiles = signing(bundle_ids: [APP_ID], type: "appstore", renew: false)
+    update_code_signing_settings(
+      path: project,
+      use_automatic_signing: false,
+      team_id: TEAM_ID,
+      targets: [scheme],
+      bundle_identifier: APP_ID,
+      code_sign_identity: "iPhone Distribution",
+      profile_name: profiles.fetch(APP_ID),
+    )
+
+    # 3. Archived from Expo's workspace (the pods are in it), signed by hand.
+    out = File.join(MOBILE, "build")
+    ipa = gym(
+      workspace: workspace,
+      scheme: scheme,
+      configuration: "Release",
+      export_method: "app-store",
+      export_team_id: TEAM_ID,
+      export_options: { signingStyle: "manual", provisioningProfiles: profiles },
+      output_directory: out,
+      output_name: "app.ipa",
+      clean: false,
+      # Xcode prints the signing identity (the signer's name): kept out of
+      # the public log, in gym's own log file instead.
+      suppress_xcode_output: true,
+      buildlog_path: File.join(ENV.fetch("RUNNER_TEMP", out), "gym-logs"),
+    )
+    # The signature checked (shared); the report names the signer, so it
+    # stays in the runner's temporary folder, never in the log or an artifact.
+    verify_ipa(ipa: ipa, team_id: TEAM_ID, type: "appstore",
+               report: File.join(ENV.fetch("RUNNER_TEMP", out), "ipa-verify.txt"))
+
+    # 4. TestFlight only (shared): the build lands in App Store Connect and
+    # is offered to no tester group and sent for no review.
+    testflight_upload(ipa: ipa) if upload?
+  end
+end
+
+platform :android do
+  desc "Build the Android app bundle (upload key) and, with UPLOAD=true, upload it to Google Play"
+  lane :release do
+    # 1. One above every version code Google Play has for this app: every
+    # bundle and APK ever uploaded (a code is never accepted twice, even one
+    # in no release) and every track's releases, drafts included. A Play
+    # edit is opened only to read and is thrown away.
+    Supply.config = FastlaneCore::Configuration.create(Supply::Options.available_options,
+                                                       package_name: APP_ID, json_key_data: required_env("PLAY_JSON_KEY"))
+    client = Supply::Client.make_from_config
+    client.begin_edit(package_name: APP_ID)
+    codes = client.aab_version_codes + client.apks_version_codes
+    client.tracks.each { |t| codes += client.track_version_codes(t.track) }
+    client.abort_current_edit
+    version_code = (codes.map(&:to_i).max || 0) + 1
+    report("build_number", version_code)
+
+    android_dir = File.join(MOBILE, "android")
+    gradle_file = File.join(android_dir, "app", "build.gradle")
+    text = File.read(gradle_file)
+    UI.user_error!("build.gradle: expected one versionCode line") unless text.scan(/^\s*versionCode \d+$/).length == 1
+    text = text.sub(/^(\s*)versionCode \d+$/) { "#{$1}versionCode #{version_code}" }
+    if (v = store_version)
+      UI.user_error!("build.gradle: expected one versionName line") unless text.scan(/^\s*versionName "[^"]*"$/).length == 1
+      text = text.sub(/^(\s*)versionName "[^"]*"$/) { "#{$1}versionName \"#{v}\"" }
+    end
+    File.write(gradle_file, text)
+    report("version", text[/^\s*versionName "([^"]*)"$/, 1])
+
+    # 2. The update channel, as EAS Build writes it (the request-headers
+    # meta-data of the application element).
+    manifest = File.join(android_dir, "app", "src", "main", "AndroidManifest.xml")
+    xml = File.read(manifest)
+    key = "expo.modules.updates.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY"
+    headers = { "expo-channel-name" => CHANNEL }.to_json.gsub('"', "&quot;")
+    UI.user_error!("AndroidManifest.xml already has #{key}") if xml.include?(key)
+    xml = xml.sub(/(<application\b[^>]*>)/) { "#{$1}\n    <meta-data android:name=\"#{key}\" android:value=\"#{headers}\"/>" }
+    UI.user_error!("AndroidManifest.xml: no <application> element") unless xml.include?(key)
+    File.write(manifest, xml)
+
+    # Gradle's own memory: the template's 2 GB is short for a release
+    # bundle of four architectures on a 16 GB runner.
+    props = File.join(android_dir, "gradle.properties")
+    File.write(props, File.read(props).gsub(/^org\.gradle\.jvmargs=.*$/, "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g"))
+
+    # Built and signed with the upload key (shared).
+    aab = signed_build(project_dir: android_dir, module: "app", task: "bundle")
+    built = File.join(MOBILE, "build", "app.aab")
+    FileUtils.mkdir_p(File.dirname(built))
+    FileUtils.cp(aab, built)
+
+    # 3. The bundle's signer is the upload key Play knows: a bundle signed
+    # with another would be refused (keytool reads a bundle's signature as a
+    # jar's).
+    want = required_env("ANDROID_CERT_SHA256").delete(":").downcase
+    out = sh("keytool", "-printcert", "-jarfile", built, log: false)
+    have = out[/SHA256:\s*([0-9A-F:]+)/i, 1].to_s.delete(":").downcase
+    UI.user_error!("app.aab: signed by #{have.empty? ? 'nothing' : have}, expected #{want}") unless have == want
+    UI.success("app.aab: signed by the upload key")
+
+    # 4. One release on the track, holding only this bundle (shared); the
+    # store listing, screenshots and release notes are left as they are.
+    if upload?
+      play_upload(package_name: APP_ID, aab: built,
+                  track: required_env("PLAY_TRACK"), release_status: required_env("PLAY_RELEASE_STATUS"))
+    end
+  end
+end

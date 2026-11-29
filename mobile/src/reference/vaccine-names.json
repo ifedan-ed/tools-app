@@ -1,0 +1,20 @@
+{
+  "HepB": "Hepatitis B (HepB)",
+  "RV": "Rotavirus (RV)",
+  "DTaP": "DTaP (Diphtheria, Tetanus, Pertussis)",
+  "Hib": "Hib (Haemophilus influenzae type b)",
+  "PCV": "Pneumococcal (PCV)",
+  "IPV": "Polio (IPV)",
+  "Flu_IIV": "Influenza (IIV)",
+  "MMR": "MMR (Measles, Mumps, Rubella)",
+  "VAR": "Varicella (VAR)",
+  "HepA": "Hepatitis A (HepA)",
+  "Tdap": "Tdap (Tetanus, Diphtheria, Pertussis booster)",
+  "HPV": "HPV (Human Papillomavirus)",
+  "MenACWY": "Meningococcal ACWY (MenACWY)",
+  "MenB": "Meningococcal B (MenB)",
+  "RSV_mAb": "RSV Monoclonal Antibody (Nirsevimab/Beyfortus)",
+  "COVID": "COVID-19",
+  "Dengue": "Dengue (DEN4CYD / Dengvaxia)",
+  "Mpox": "Mpox (JYNNEOS)"
+}

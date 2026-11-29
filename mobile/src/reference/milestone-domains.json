@@ -1,0 +1,22 @@
+{
+  "Gross Motor": {
+    "icon": "🏃",
+    "css": "domain-gross-motor"
+  },
+  "Fine Motor": {
+    "icon": "✋",
+    "css": "domain-fine-motor"
+  },
+  "Language": {
+    "icon": "🗣️",
+    "css": "domain-language"
+  },
+  "Social/Emotional": {
+    "icon": "🤝",
+    "css": "domain-social"
+  },
+  "Cognitive": {
+    "icon": "🧠",
+    "css": "domain-cognitive"
+  }
+}

@@ -1,0 +1,23 @@
+# The public-safety check on every push to any branch: gitleaks over every
+# commit, and the private denylist (the repository secret PUBLIC_DENYLIST,
+# a regular expression of the owner's private words) over every file of
+# every commit and every commit message. A hit names the commit and file,
+# never the text. The action is github.com/ifedan-ed/app-release's, pinned.
+name: Public-safety check
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: ifedan-ed/app-release/actions/public-check@dd4bcdffd704a13172c86bc7d3cb04f936803504
+        with:
+          denylist: ${{ secrets.PUBLIC_DENYLIST }}

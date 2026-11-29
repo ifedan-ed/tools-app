@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "source": "Harriet Lane Handbook 22nd ed. (2021), inside front cover; blades per its airway chapter where the cover differs (Miller 2 from 3 years; Mac 2 from 2 years, Mac 3 from 8 years); newborn blade per NRP / ANZCOR 13.5 (Miller 1 at term, 0 preterm)",
+  "ageGroups": {
+    "premie": { "label": "Premie (2.5-3.5 kg)", "bvm": "Infant", "nasal": "12 Fr", "oral": "Infant 50 mm", "blade": "Miller 0", "ett": "2.5-3.0", "lma": "1", "glidescope": "1", "iv": "22-24 ga", "cvl": "3 Fr", "ngt": "5 Fr", "chest": "10-12 Fr", "foley": "6 Fr" },
+    "newborn": { "label": "Newborn (3.5-4 kg)", "bvm": "Infant", "nasal": "12 Fr", "oral": "Small 60 mm", "blade": "Miller 0-1", "ett": "3.0-3.5", "lma": "1", "glidescope": "1 or 2", "iv": "22-24 ga", "cvl": "3-4 Fr", "ngt": "5-8 Fr", "chest": "10-12 Fr", "foley": "8 Fr" },
+    "6mo": { "label": "6 months (6-8 kg)", "bvm": "Small child", "nasal": "14-16 Fr", "oral": "Small 60 mm", "blade": "Miller 1", "ett": "3.5-4.0", "lma": "1.5", "glidescope": "2", "iv": "20-24 ga", "cvl": "4 Fr", "ngt": "8 Fr", "chest": "12-18 Fr", "foley": "8 Fr" },
+    "1yr": { "label": "1 year (10 kg)", "bvm": "Small child", "nasal": "14-16 Fr", "oral": "Small 60 mm", "blade": "Miller 1 / MAC 2", "ett": "4.0-4.5", "lma": "2", "glidescope": "2", "iv": "20-24 ga", "cvl": "4-5 Fr", "ngt": "10 Fr", "chest": "16-20 Fr", "foley": "8 Fr" },
+    "2-3yr": { "label": "2-3 years (13-16 kg)", "bvm": "Child", "nasal": "14-18 Fr", "oral": "Small 70 mm", "blade": "Miller 1 / MAC 2", "ett": "4.5-5.0", "lma": "2", "glidescope": "3", "iv": "18-22 ga", "cvl": "4-5 Fr", "ngt": "10-12 Fr", "chest": "16-24 Fr", "foley": "8 Fr" },
+    "4-6yr": { "label": "4-6 years (20-25 kg)", "bvm": "Child", "nasal": "14-18 Fr", "oral": "Small 70-80 mm", "blade": "Miller 2 / MAC 2", "ett": "5.0-5.5", "lma": "2.5", "glidescope": "3", "iv": "18-22 ga", "cvl": "5 Fr", "ngt": "12-14 Fr", "chest": "20-28 Fr", "foley": "8 Fr" },
+    "7-10yr": { "label": "7-10 years (25-35 kg)", "bvm": "Child / Small adult", "nasal": "16-20 Fr", "oral": "Medium 80-90 mm", "blade": "Miller 2 / MAC 2-3", "ett": "5.5-6.0", "lma": "2.5-3", "glidescope": "3", "iv": "18-22 ga", "cvl": "5 Fr", "ngt": "12-14 Fr", "chest": "20-32 Fr", "foley": "8 Fr" },
+    "11-15yr": { "label": "11-15 years (40-50 kg)", "bvm": "Adult", "nasal": "18-22 Fr", "oral": "Medium 90 mm", "blade": "Miller 2 / MAC 3", "ett": "6.0-6.5", "lma": "3", "glidescope": "3 or 4", "iv": "18-20 ga", "cvl": "7 Fr", "ngt": "14-18 Fr", "chest": "28-38 Fr", "foley": "10 Fr" },
+    "16yr": { "label": "16+ years (>50 kg)", "bvm": "Adult", "nasal": "22-36 Fr", "oral": "Medium 90 mm", "blade": "Miller 2 / MAC 3", "ett": "7.0-8.0", "lma": "4", "glidescope": "3 or 4", "iv": "16-20 ga", "cvl": "7 Fr", "ngt": "14-18 Fr", "chest": "28-42 Fr", "foley": "12 Fr" }
+  }
+}

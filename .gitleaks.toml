@@ -1,0 +1,10 @@
+# gitleaks' settings for this repository (the public-safety check reads
+# .gitleaks.toml at the root): its default rules, less the made-up token
+# the crash-report tests scrub (mobile/tests/crash.test.cjs: a JWT for
+# "ada" signed "signature-signature"), which is test data, not a secret.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "the crash-report tests' made-up token"
+regexes = ['''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiJhZGEifQ\.c2lnbmF0dXJlLXNpZ25hdHVyZQ''']

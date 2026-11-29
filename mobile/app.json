@@ -1,0 +1,108 @@
+{
+  "expo": {
+    "name": "PedsHub Tools",
+    "slug": "pedai",
+    "version": "1.0.1",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "scheme": "pedai",
+    "backgroundColor": "#f9fafb",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.pedshub.tools",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.pedshub.tools",
+      "predictiveBackGestureEnabled": false,
+      "adaptiveIcon": {
+        "backgroundColor": "#2563eb",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE"
+      ]
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "PedsHub Tools records the visit, dictation or question you start, to write it down.",
+          "enableBackgroundRecording": true,
+          "enableBackgroundPlayback": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#ffffff",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 150
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "PedsHub Tools opens the photos you choose to send with a question.",
+          "cameraPermission": "PedsHub Tools opens the camera when you take a photo to send with a question.",
+          "microphonePermission": "PedsHub Tools records the visit, dictation or question you start, to write it down."
+        }
+      ],
+      [
+        "./plugins/withLocalNotifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#2563eb"
+        }
+      ],
+      "expo-asset",
+      [
+        "@sentry/react-native/expo",
+        {
+          "url": "https://errors.danvics.com/",
+          "organization": "danitex",
+          "project": "tools-app"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "69df4268-c539-48ad-8418-dd5c6927d39d"
+      }
+    },
+    "owner": "danvicss-team",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/69df4268-c539-48ad-8418-dd5c6927d39d"
+    }
+  }
+}

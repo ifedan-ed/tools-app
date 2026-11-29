@@ -1,0 +1,148 @@
+# PedsHub Tools — the phone app
+
+PedsHub Tools ("PedsHub Clinical Tools" in the stores) is the phone app for
+this server, for iPhone and Android, built with Expo (SDK 57) and React Native.
+What the app does and how it behaves offline, while recording and at its
+limits: [`docs/mobile-app.md`](../docs/mobile-app.md). Every limit and timer,
+the app's included: [`docs/limits.md`](../docs/limits.md).
+
+```sh
+npm ci
+npx expo start            # dev server (Expo Go or a dev build)
+npx tsc --noEmit          # typecheck
+npx expo lint             # lint
+npx expo export -p web    # web build, for screenshot tours
+node scripts/sync-shared.js   # refresh the copies of the web's calculator math and tables
+npm test                  # the app's logic against the website's own code (note pages in jsdom, chart tooltips, one recording at a time)
+npm run e2e               # browser build + the browser tests in e2e/ (once: npx playwright install chromium)
+```
+
+Run `npm test`, `npx tsc --noEmit` and `npx expo lint` before calling a change
+done, and `npm run e2e` when a screen changed.
+
+The browser tests (`e2e/`) run the app's browser build at phone size with
+the server's answers stubbed in each test: the tools and calculators against
+the web's own numbers, Bedside, the schedules, photos and spoken questions in
+the Assistant (Chromium's fake microphone), the Scribe's note types, Create
+image, image Share, typing speed and one recording at a time, and an answer
+streamed a few characters at a time from a local server (`e2e/stream.spec.js`:
+no raw markdown in any frame, the end the same words as the answer kept;
+`SHOTS_DIR=…` keeps a screenshot of its steps).
+`e2e/approve-signin.spec.js` is the one that runs against a real tools-go
+instead (`QR_SITE`, `QR_APP_TOKEN`; skipped without them).
+
+## Builds and over-the-air updates
+
+**Read [RELEASING.md](RELEASING.md) first.** Builds run on Expo's servers
+(EAS project `@danvicss-team/pedai`) through the workflows in
+`.eas/workflows/` — `ios-store.yml` for TestFlight, `apk-preview.yml` for the
+Android APK — and **a new build spends paid build credit: ask the owner before
+starting one.** An over-the-air update does not build and needs no asking:
+publish it with `npm run update:safe -- --message "what changed"` (a
+`--dry-run` first), never a bare `eas update`; RELEASING.md, section 1.
+
+Over-the-air updates (EAS Update, `expo-updates`): the app never waits for
+one while it opens. Once the first screen is up it asks and downloads behind
+it, and the update starts at the next start; coming back after 5 minutes or
+more away, on a tab's own page with nothing busy, it puts a waiting update
+in at once. The runtime version is the
+native fingerprint, so an update only reaches builds whose native layer it
+fits; a change that adds or upgrades a native package, or any `app.json`
+change, needs a new build. `fingerprint.config.js` leaves out what never
+touches the native layer (package.json scripts, `.gitignore`, `eas.json`), so
+editing those doesn't strand installed phones built with that file.
+`npm run update:safe` checks the fingerprint against each installed build line
+(iPhone builds 10 and 9, the Google Play bundle, the APKs) and publishes only
+where it matches, lists older builds it can't reach ("older build, not
+targeted") with a warning, and refuses a `node_modules` with a second copy of
+an Expo package, or a broken one in a folder above this one — see the troubleshooting in the repository's
+[README](../README.md#troubleshooting).
+
+## Crash reports
+
+The app sends its crashes to PedsHub's own crash collector, GlitchTip
+project tools-app (`src/lib/crash.ts`, with `@sentry/react-native` and its
+Expo plugin), through the Tools server, which checks and counts them and
+forwards them with the project's DSN (tools-go docs/frontdoor.md, "Crash
+reports"). The app holds no key, only a placeholder DSN:
+
+- JavaScript errors go by the SDK's fetch transport to
+  `https://app.pedshub.com/api/v1/errors/app`, with the header `X-Tools-App: 1`.
+- Native crashes are sent by the native SDKs, on the next start, to
+  `https://app.pedshub.com/api/v1/errors/app/api/0/envelope/` (the address
+  the placeholder DSN `https://tools_app@app.pedshub.com/api/v1/errors/app/0`
+  gives); its key `tools_app` marks them.
+
+- A report carries the app's version and build, the update channel (its
+  environment), the phone's model and system version, and the error's stack.
+- Nothing about the person or their patients: no name, email, phone number,
+  account ID, IP address, token, request, note, recording or device name, and
+  no breadcrumbs, screenshots, view trees, sessions or performance traces.
+  JavaScript errors pass through `scrubEvent` (`src/lib/crashScrub.ts`), which
+  builds each report from an allow-list. The collector scrubs again.
+- An error a screen's error boundary catches is reported too
+  (`src/app/_layout.tsx`).
+- Off in development and in the browser build. Tests: `tests/crash.test.cjs`.
+
+The SDK is native, so phones get it with the next store build only; an
+over-the-air update cannot add it.
+
+Source maps, so a report's stack reads as source:
+
+- Store builds upload them by themselves when `SENTRY_AUTH_TOKEN` is set in
+  the EAS project's production and preview environments; the iPhone build
+  fails without it. The e2e profile skips the upload
+  (`SENTRY_DISABLE_AUTO_UPLOAD`).
+- Over-the-air updates: `npm run update:safe` sends each update's maps after
+  publishing, when `SENTRY_AUTH_TOKEN` is set in the shell.
+
+## Integrated tests on EAS (Maestro, `.maestro/`)
+
+The e2e build (`eas.json` "e2e") on an Android emulator and an iPhone
+simulator, signed in as the test account against the real server. No flow
+asks for a note to be written (a paid model call). `chat-keyboard.yaml` (the
+Assistant's keyboard, with screenshots) asks one chat question only when the
+run's environment has `MAESTRO_ASK_MODEL=yes` (a job-level `env` in the
+workflow); its chat is deleted after.
+
+```sh
+T=$(mktemp); scripts/test-session.sh 120 > "$T"     # a session for e2e-user@ped-ai.test
+scripts/e2e.sh "$T"                                  # store it as an EAS secret, run and wait
+scripts/test-session.sh --end "$(cat "$T")"; rm "$T"
+```
+
+`.eas/workflows/e2e-ios-rerun.yml` replays the flows on an iPhone build EAS
+already has, without building (RELEASING.md).
+
+The start-up walk (`.maestro/start/start.yaml`) films the first start after
+installing, a signed-in cold start and, on Android, an offline cold start and
+one on a slow network (EDGE): `.eas/workflows/start.yml` builds the branch
+first, `start-rerun.yml` takes existing build IDs. `scripts/start-frames.py
+FILM OUT_DIR` cuts a film into stretches with their times (a blank screen is
+named with its colour) and a contact sheet to look at.
+
+## Approving a computer's sign-in
+
+More, then Approve a sign-in: the code the Tools website shows under its
+QR code is typed here, the app shows the two words, the browser and system,
+its address and whether it is this phone's network, and the person approves
+or denies (`src/components/ApproveSignIn.tsx`, `src/lib/approveSignin.ts`;
+tools-go `docs/signin.md`, "Signing in with the phone"). Only this app's
+own session can approve. The QR holds `pedai://qr/<code>`, the app's own
+address: the phone's camera opens the app at the same screen with the code
+read (`src/app/(app)/qr/[code].tsx`), and approving still waits for the
+tap. There is no camera scanner inside the app: builds 9 and 10 have no
+camera module, and a scanner needs a new build with `expo-camera`.
+
+## Sign-in
+
+The app signs in on its own screen (`src/app/signin.tsx`) through the
+server's `/api/auth/signin/*` steps with `"app": true` (tools-go
+`internal/signin`); the answer carries the phone's session token, kept in the
+Keychain / Keystore.
+
+The signed-in answer also carries `known_device`, which the app keeps in the
+same secure store, one per server, and sends back with every sign-in step.
+With it the phone's wrong tries count apart from anyone else's, so someone
+guessing the password elsewhere cannot lock the owner out on their own phone.
+It stays through sign-out; without it a sign-in counts as from a new device.

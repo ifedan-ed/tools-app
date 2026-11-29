@@ -1,0 +1,19 @@
+/* The notes editor page in the app: the website's editor rules (copied in
+   by sync-shared.js), sized for a finger and a phone screen. */
+html, body { margin: 0; padding: 0; background: #ffffff; height: 100%; }
+body { font-family: system-ui, -apple-system, Roboto, "Segoe UI", Helvetica, Arial, sans-serif; color: var(--g800, #1f2937); -webkit-text-size-adjust: 100%; }
+#note { display: flex; flex-direction: column; min-height: 100%; }
+.notes-body-editor .tp-toolbar { gap: 4px; padding: 6px 8px; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.notes-body-editor .tp-toolbar::-webkit-scrollbar { display: none; }
+.tp-btn { height: 40px; min-width: 40px; padding: 0 8px; font-size: 14px; flex: 0 0 auto; border-radius: 8px; }
+.tp-btn svg { display: block; }
+.tp-sep { margin: 6px 2px; }
+.tp-link-bar { padding: 8px 10px; }
+.tp-link-input { padding: 9px 10px; font-size: 16px; }
+.tp-link-apply, .tp-link-remove { padding: 8px 12px; font-size: 14px; }
+.tp-link-cancel { font-size: 22px; padding: 4px 10px; }
+.notes-body-editor .tp-content { padding: 14px 16px 40px; font-size: 16px; line-height: 1.6; }
+.notes-body-editor .ProseMirror { min-height: 60vh; }
+.notes-body-editor .ProseMirror h2 { font-size: 20px; }
+.notes-body-editor .ProseMirror h3 { font-size: 17px; }
+.notes-body-editor .ProseMirror pre, .notes-body-editor .ProseMirror code { font-size: 14px; }

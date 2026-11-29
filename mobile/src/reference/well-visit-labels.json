@@ -1,0 +1,44 @@
+{
+  "SCREEN_LABELS": {
+    "maternalDepression": "Maternal/Caregiver Depression Screen (Edinburgh/PHQ)",
+    "developmentalScreening": "Developmental Screening (ASQ / PEDS)",
+    "autismScreening": "Autism Screening (M-CHAT-R)",
+    "developmentalSurveillance": "Developmental Surveillance",
+    "behavioralScreening": "Social-Emotional/Behavioral Screening (ASQ:SE)",
+    "tobaccoAlcoholDrugs": "Tobacco / Alcohol / Drug Use Screening (CRAFFT/AUDIT)",
+    "depressionSuicideRisk": "Depression & Suicide Risk Screening (PHQ-A)"
+  },
+  "PROC_LABELS": {
+    "newbornBlood": "Newborn Blood Spot Screening (NBS)",
+    "newbornBilirubin": "Newborn Bilirubin (TcB or TSB)",
+    "criticalCHD": "Critical CHD Screening (Pulse Ox)",
+    "immunization": "Immunizations Review & Update",
+    "anemia": "Anemia Screening (Hgb/Hct)",
+    "lead": "Lead Exposure Risk / Blood Lead Level",
+    "tuberculosis": "Tuberculosis / Latent TB Risk Assessment",
+    "dyslipidemia": "Dyslipidemia Screening (lipid panel)",
+    "sti": "STI Screening (gonorrhea / chlamydia / syphilis)",
+    "hiv": "HIV Screening",
+    "hepB": "Hepatitis B Screening (HBsAg)",
+    "hepC": "Hepatitis C Screening (anti-HCV)",
+    "suddenCardiacArrest": "Sudden Cardiac Arrest Risk Assessment",
+    "cervicalDysplasia": "Cervical Dysplasia Screening (Pap smear)"
+  },
+  "MEASURE_LABELS": {
+    "lengthHeight": "Length / Height",
+    "weight": "Weight",
+    "headCircumference": "Head Circumference",
+    "weightForLength": "Weight-for-Length",
+    "bmi": "BMI",
+    "bloodPressure": "Blood Pressure"
+  },
+  "ORAL_LABELS": {
+    "assessment": "Oral Health Risk Assessment",
+    "fluorideVarnish": "Fluoride Varnish Application",
+    "fluorideSupplementation": "Fluoride Supplementation (if water <0.6 ppm)"
+  },
+  "SENSORY_LABELS": {
+    "vision": "Vision Screening",
+    "hearing": "Hearing Screening"
+  }
+}

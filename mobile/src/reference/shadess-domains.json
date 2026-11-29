@@ -1,0 +1,274 @@
+[
+  {
+    "key": "strengths",
+    "label": "Strengths",
+    "icon": "fa-star",
+    "color": "#f59e0b",
+    "intro": "Starting with what you do well helps us get to know you better.",
+    "questions": [
+      {
+        "id": "str1",
+        "text": "Has something they are proud of or enjoy",
+        "type": "yn"
+      },
+      {
+        "id": "str2",
+        "text": "Describes self positively when asked",
+        "type": "yn"
+      },
+      {
+        "id": "str3",
+        "text": "Has at least one trusted adult they can talk to",
+        "type": "yn"
+      }
+    ]
+  },
+  {
+    "key": "school",
+    "label": "School",
+    "icon": "fa-graduation-cap",
+    "color": "#3b82f6",
+    "intro": "Ask about school performance, attendance, and future plans.",
+    "questions": [
+      {
+        "id": "sch1",
+        "text": "Grades are satisfactory / doing their best",
+        "type": "yn"
+      },
+      {
+        "id": "sch2",
+        "text": "Likes school or finds something enjoyable about it",
+        "type": "yn"
+      },
+      {
+        "id": "sch3",
+        "text": "Regular attendance (no truancy concerns)",
+        "type": "yn"
+      },
+      {
+        "id": "sch4",
+        "text": "Has plans or goals for the future",
+        "type": "yn"
+      }
+    ]
+  },
+  {
+    "key": "home",
+    "label": "Home",
+    "icon": "fa-house",
+    "color": "#10b981",
+    "intro": "Ask about living situation and family relationships.",
+    "questions": [
+      {
+        "id": "hom1",
+        "text": "Stable living situation",
+        "type": "yn"
+      },
+      {
+        "id": "hom2",
+        "text": "Gets along with people at home",
+        "type": "yn"
+      },
+      {
+        "id": "hom3",
+        "text": "Would talk to family member if stressed",
+        "type": "yn"
+      },
+      {
+        "id": "hom4",
+        "text": "Has experienced household violence or instability (concern if YES)",
+        "type": "yn",
+        "concern_if": true
+      }
+    ]
+  },
+  {
+    "key": "activities",
+    "label": "Activities",
+    "icon": "fa-users",
+    "color": "#8b5cf6",
+    "intro": "Ask about friends, hobbies, and peer relationships.",
+    "questions": [
+      {
+        "id": "act1",
+        "text": "Has friends and spends time with them",
+        "type": "yn"
+      },
+      {
+        "id": "act2",
+        "text": "Involved in sports, clubs, or hobbies",
+        "type": "yn"
+      },
+      {
+        "id": "act3",
+        "text": "Social media/screen use within healthy limits",
+        "type": "yn"
+      },
+      {
+        "id": "act4",
+        "text": "Has experienced bullying (concern if YES)",
+        "type": "yn",
+        "concern_if": true
+      }
+    ]
+  },
+  {
+    "key": "drugs",
+    "label": "Drugs / Substances",
+    "icon": "fa-pills",
+    "color": "#ef4444",
+    "intro": "This is confidential. Ask in private.",
+    "questions": [
+      {
+        "id": "drg1",
+        "text": "Has tried cigarettes / vaping / tobacco",
+        "type": "yn",
+        "concern_if": true
+      },
+      {
+        "id": "drg2",
+        "text": "Has tried alcohol",
+        "type": "yn",
+        "concern_if": true
+      },
+      {
+        "id": "drg3",
+        "text": "Has tried marijuana or other drugs",
+        "type": "yn",
+        "concern_if": true
+      },
+      {
+        "id": "drg4",
+        "text": "Friends use substances",
+        "type": "yn"
+      },
+      {
+        "id": "drg5",
+        "text": "CRAFFT screen result (if done)",
+        "type": "text",
+        "placeholder": "e.g., Score 0 — low risk"
+      }
+    ]
+  },
+  {
+    "key": "emotions",
+    "label": "Emotions / Eating",
+    "icon": "fa-heart",
+    "color": "#ec4899",
+    "intro": "Screen for depression, anxiety, and disordered eating.",
+    "questions": [
+      {
+        "id": "emo1",
+        "text": "Feeling down, sad, or hopeless recently",
+        "type": "yn",
+        "concern_if": true
+      },
+      {
+        "id": "emo2",
+        "text": "Feeling unusually stressed or anxious",
+        "type": "yn",
+        "concern_if": true
+      },
+      {
+        "id": "emo3",
+        "text": "Trouble sleeping",
+        "type": "yn"
+      },
+      {
+        "id": "emo4",
+        "text": "PHQ-A / depression screen result (if done)",
+        "type": "text",
+        "placeholder": "e.g., PHQ-A score 3 — minimal"
+      },
+      {
+        "id": "emo5",
+        "text": "Happy with eating habits and body image",
+        "type": "yn"
+      },
+      {
+        "id": "emo6",
+        "text": "Restricting food / purging / using diet pills (concern if YES)",
+        "type": "yn",
+        "concern_if": true
+      }
+    ]
+  },
+  {
+    "key": "sexuality",
+    "label": "Sexuality",
+    "icon": "fa-shield-heart",
+    "color": "#f97316",
+    "intro": "Ask in private. Normalize the questions.",
+    "questions": [
+      {
+        "id": "sex1",
+        "text": "Comfortable discussing attraction/identity",
+        "type": "yn"
+      },
+      {
+        "id": "sex2",
+        "text": "Sexually active",
+        "type": "yn"
+      },
+      {
+        "id": "sex3",
+        "text": "Uses protection consistently if sexually active",
+        "type": "yn"
+      },
+      {
+        "id": "sex4",
+        "text": "History of unwanted sexual contact (concern if YES)",
+        "type": "yn",
+        "concern_if": true
+      },
+      {
+        "id": "sex5",
+        "text": "STI screening indicated/done",
+        "type": "yn"
+      }
+    ]
+  },
+  {
+    "key": "safety",
+    "label": "Safety",
+    "icon": "fa-shield-halved",
+    "color": "#6366f1",
+    "intro": "Ask about violence, weapons, and suicidal ideation.",
+    "questions": [
+      {
+        "id": "saf1",
+        "text": "Feels safe at school and home",
+        "type": "yn"
+      },
+      {
+        "id": "saf2",
+        "text": "Carries a weapon (concern if YES)",
+        "type": "yn",
+        "concern_if": true
+      },
+      {
+        "id": "saf3",
+        "text": "Has been in physical fights recently",
+        "type": "yn",
+        "concern_if": true
+      },
+      {
+        "id": "saf4",
+        "text": "Wears seatbelt; safe driving practices",
+        "type": "yn"
+      },
+      {
+        "id": "saf5",
+        "text": "Thoughts of hurting self or suicide (concern if YES — STAT eval)",
+        "type": "yn",
+        "concern_if": true
+      },
+      {
+        "id": "saf6",
+        "text": "Columbia/ASQ suicide screen result (if done)",
+        "type": "text",
+        "placeholder": "e.g., ASQ: negative"
+      }
+    ]
+  }
+]
