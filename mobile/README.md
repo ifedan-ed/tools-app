@@ -33,11 +33,15 @@ instead (`QR_SITE`, `QR_APP_TOKEN`; skipped without them).
 
 ## Builds and over-the-air updates
 
-**Read [RELEASING.md](RELEASING.md) first.** Builds run on Expo's servers
-(EAS project `@danvicss-team/pedai`) through the workflows in
-`.eas/workflows/` — `ios-store.yml` for TestFlight, `apk-preview.yml` for the
-Android APK — and **a new build spends paid build credit: ask the owner before
-starting one.** An over-the-air update does not build and needs no asking:
+**Read [RELEASING.md](RELEASING.md) first.** Store builds (TestFlight, Google
+Play) are made with fastlane on GitHub's runners from a public copy of the
+app's code alone (github.com/ifedan-ed/tools-app, made by
+`tools/public-app-mirror/public-mirror.sh --push`), started by ops-ansible's
+`apps.yml -e apps=tools -e kind=store` and each recorded there so updates
+target it like an EAS build (RELEASING.md, "Store builds on GitHub"). The
+Android test APK and the device tests still run on Expo's servers (EAS
+project `@danvicss-team/pedai`, `.eas/workflows/`), where **a build spends
+paid build credit: ask the owner before starting one.** An over-the-air update does not build and needs no asking:
 publish it with `npm run update:safe -- --message "what changed"` (a
 `--dry-run` first), never a bare `eas update`; RELEASING.md, section 1.
 
@@ -89,9 +93,10 @@ over-the-air update cannot add it.
 
 Source maps, so a report's stack reads as source:
 
-- Store builds upload them by themselves when `SENTRY_AUTH_TOKEN` is set in
-  the EAS project's production and preview environments; the iPhone build
-  fails without it. The e2e profile skips the upload
+- Store builds upload them by themselves when `SENTRY_AUTH_TOKEN` is set (on
+  GitHub a secret of the public copy's `release` environment; on EAS the
+  project's production and preview environments); the iPhone build fails
+  without it. The e2e profile skips the upload
   (`SENTRY_DISABLE_AUTO_UPLOAD`).
 - Over-the-air updates: `npm run update:safe` sends each update's maps after
   publishing, when `SENTRY_AUTH_TOKEN` is set in the shell.

@@ -7,7 +7,7 @@
 #
 # The signing, the checks of a signed build and the uploads are the shared
 # lanes of github.com/ifedan-ed/app-release (imported below, pinned to one
-# commit so a change there never alters a build unasked): signing,
+# release tag so a change there never alters a build unasked): signing,
 # verify_ipa and testflight_upload for iOS, signed_build and play_upload for
 # Android. What is this app's own, because it is Expo's or the stores':
 #
@@ -41,15 +41,10 @@
 
 require "json"
 
-# The shared lanes, from the copy of app-release that the workflow's
-# setup-fastlane action checked out at its pinned commit (BUNDLE_GEMFILE
-# points at that copy's Gemfile), so the lanes and the fastlane they run on
-# are one pin. (import_from_git cannot take a commit: it clones a branch or
-# a tag.)
-shared = ENV["BUNDLE_GEMFILE"].to_s
-UI.user_error!("BUNDLE_GEMFILE is not app-release's Gemfile: run through the workflow's setup-fastlane") unless
-  File.exist?(File.join(File.dirname(shared), "fastlane", "Fastfile"))
-import(File.join(File.dirname(shared), "fastlane", "Fastfile"))
+# The shared lanes, pinned to a release tag of app-release (import_from_git
+# clones a branch or a tag, never a commit); the workflow's actions are
+# pinned to that tag's commit.
+import_from_git(url: "https://github.com/ifedan-ed/app-release", branch: "v0.1.3", path: "fastlane/Fastfile")
 
 APP_ID = "com.pedshub.tools"
 # The channel the store builds ask for their updates (eas.json's production
