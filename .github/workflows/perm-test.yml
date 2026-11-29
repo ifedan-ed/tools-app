@@ -3,20 +3,17 @@ on: workflow_dispatch
 permissions:
   contents: read
 jobs:
-  plain:
+  old:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
-      - run: echo "{}" > "$RUNNER_TEMP/f.json"
-      - run: gh release create perm-plain --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" --notes x --latest=false "$RUNNER_TEMP/f.json"
+      - run: gh release create perm-old --target 22e6adb1f8956273ca0b5cf6cd59d27fbee0f5b3 -R "$GITHUB_REPOSITORY" --notes x --latest=false
         env: {GH_TOKEN: "${{ github.token }}"}
-  env:
+  head:
     runs-on: ubuntu-24.04
-    environment: release
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
-      - run: gh release create perm-env --target "$GITHUB_SHA" --notes x --latest=false
+      - run: gh release create perm-head --target main -R "$GITHUB_REPOSITORY" --notes x --latest=false
         env: {GH_TOKEN: "${{ github.token }}"}
