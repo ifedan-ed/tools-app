@@ -8,7 +8,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - run: gh release create perm-plain --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" --notes x --latest=false
+      - run: echo "{}" > "$RUNNER_TEMP/f.json"
+      - run: gh release create perm-plain --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" --notes x --latest=false "$RUNNER_TEMP/f.json"
         env: {GH_TOKEN: "${{ github.token }}"}
   env:
     runs-on: ubuntu-24.04
@@ -16,5 +17,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - run: gh release create perm-env --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" --notes x --latest=false
+      - uses: actions/checkout@v5
+      - run: gh release create perm-env --target "$GITHUB_SHA" --notes x --latest=false
         env: {GH_TOKEN: "${{ github.token }}"}
