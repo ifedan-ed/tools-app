@@ -187,6 +187,10 @@ jobs:
       # The record of an uploaded build (see the top of this file). Made
       # only once the upload went through: a build that never reached a
       # store is no phone's.
+      # The release's tag is put on main as it is now, not on the commit
+      # built (that is the record's mirrorCommit): GitHub refuses this
+      # job's token a tag on an older commit whose workflow files differ
+      # from main's, which is every commit before a workflow change.
       - name: Record the build
         if: inputs.upload && steps.lane.outcome == 'success'
         env:
@@ -219,7 +223,7 @@ jobs:
               f.write(f"{record['platform']} build {record['number']} ({record['version']}), runtime {record['runtime']}, uploaded to {record['store']}.\n\n")
               f.write("```json\n" + json.dumps(record, indent=2) + "\n```\n")
           PY
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$PLATFORM build $NUMBER" \
+          gh release create "$tag" --target main --title "$PLATFORM build $NUMBER" \
             --notes-file "$RUNNER_TEMP/record.md" --latest=false \
             "$RUNNER_TEMP/fingerprint.json"
 
