@@ -41,11 +41,18 @@ app's code alone (github.com/ifedan-ed/tools-app, made by
 target it like an EAS build (RELEASING.md, "Store builds on GitHub"). The
 Android test APK and the device tests still run on Expo's servers (EAS
 project `@danvicss-team/pedai`, `.eas/workflows/`), where **a build spends
-paid build credit: ask the owner before starting one.** An over-the-air update does not build and needs no asking:
-publish it with `npm run update:safe -- --message "what changed"` (a
-`--dry-run` first), never a bare `eas update`; RELEASING.md, section 1.
+paid build credit: ask the owner before starting one.** An over-the-air update does not build and needs no asking.
 
-Over-the-air updates (EAS Update, `expo-updates`): the app never waits for
+Over-the-air updates come from Tools' own server since 1.0.3
+(`https://app.pedshub.com/api/v1/app-updates/manifest`, tools-go's
+`internal/appupdates`), signed with Tools' key and checked by the app
+against `certs/certificate.pem` (`app.config.js`). Publish them with
+`scripts/publish-update.sh` (a `--dry-run` first). The builds before 1.0.3
+still ask Expo: `npm run update:safe -- --message "what changed"` serves
+them, never a bare `eas update`. RELEASING.md, "Over-the-air updates" and
+section 1.
+
+Over-the-air updates (`expo-updates`): the app never waits for
 one while it opens. Once the first screen is up it asks and downloads behind
 it, and the update starts at the next start; coming back after 5 minutes or
 more away, on a tab's own page with nothing busy, it puts a waiting update
@@ -56,7 +63,8 @@ change, needs a new build. `fingerprint.config.js` leaves out what never
 touches the native layer (package.json scripts, `.gitignore`, `eas.json`), so
 editing those doesn't strand installed phones built with that file.
 `npm run update:safe` checks the fingerprint against each installed build line
-(iPhone builds 10 and 9, the Google Play bundle, the APKs) and publishes only
+of the builds that ask Expo (iPhone builds 11, 10 and 9, the Google Play
+bundle, the APKs) and publishes only
 where it matches, lists older builds it can't reach ("older build, not
 targeted") with a warning, and refuses a `node_modules` with a second copy of
 an Expo package, or a broken one in a folder above this one — see the troubleshooting in the repository's

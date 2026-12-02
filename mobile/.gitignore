@@ -29,6 +29,8 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+# The over-the-air update certificate is public and built into the app (app.config.js).
+!certs/certificate.pem
 
 # local env files
 .env*.local
