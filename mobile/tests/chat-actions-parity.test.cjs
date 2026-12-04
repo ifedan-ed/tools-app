@@ -63,7 +63,13 @@ describe('Copy — a question as typed, an answer as its words', () => {
     assert.equal(FORMAT.includes('withoutCitations'), false, 'withoutCitations should stay removed from format.ts');
     const copyFn = CHAT_SCREEN.slice(CHAT_SCREEN.indexOf('const copy = async (m: ChatMessage)'), CHAT_SCREEN.indexOf('const edit = ('));
     assert.ok(copyFn.includes('Clipboard.setStringAsync(m.content)'), 'a question is copied as typed');
-    assert.ok(copyFn.includes('answerPlainText(translation ? translation.text : messagePresentation(m).answer, m.sources)'), 'an answer is copied as its words, as shown');
+    assert.ok(copyFn.includes('const answer = messagePresentation(m).answer;'), 'an answer is copied as shown');
+    assert.ok(copyFn.includes(': answerPlainText(answer, m.sources)'), 'an answer is copied as its words, as shown');
+    // A translation: numbered by the answer as shown, the citations it dropped (from the translated text, m.content) still listed, as MessageList's Answer draws it.
+    assert.ok(copyFn.includes('answerPlainText(translation.text, m.sources, { shown: answer, original: m.content })'), 'a translation is copied with its sources');
+    const ANSWER_ROW = read(path.join('mobile', 'src', 'components', 'chat', 'MessageList.tsx'));
+    assert.ok(ANSWER_ROW.includes('const ordered = orderSourcesByCitation(shown.answer, m.sources || []).sources;') && ANSWER_ROW.includes('lostCitations(m.content, translated.text)'),
+      'the screen numbers and lists a translation\'s sources differently now; recheck the copy');
   });
 
   test('every row gets Copy, user and assistant alike — appendMessageNode builds data-assistant-msg-copy for both roles', () => {

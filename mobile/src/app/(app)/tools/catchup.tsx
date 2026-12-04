@@ -24,7 +24,10 @@ export default function CatchUp() {
               <Pressable onPress={() => { tap(); setOpen(isOpen ? null : v.key); }} style={st.head} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={st.name}>{v.name}</Text>
-                  {v.minimumAgeForDose1 ? <ReadingText selectable style={st.min}>Minimum age for dose 1: {v.minimumAgeForDose1}</ReadingText> : null}
+                  {/* Plain Text, not selectable: it sits in the header, a button that opens the card, and a long press
+                      there would toggle the card when the finger lifts (Pressable fires onPress after a long press
+                      it has no onLongPress for). */}
+                  {v.minimumAgeForDose1 ? <Text style={st.min}>Minimum age for dose 1: {v.minimumAgeForDose1}</Text> : null}
                 </View>
                 <Icon name={isOpen ? "down" : "right"} size={18} color={colors.subtle} />
               </Pressable>

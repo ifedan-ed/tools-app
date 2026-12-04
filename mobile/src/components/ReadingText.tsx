@@ -33,11 +33,27 @@
 // Text size: the UITextView follows the phone's text size as React Native's
 // Text does (allowFontScaling, on by default); this app sets no cap on
 // reading text, so nothing more is needed here.
+//
+// Every run needs a font size and a colour: a run takes its block's style
+// and then its own, and the native default under both is size 0, which
+// draws nothing (lib/readingText.ts, blockStyle). So a block always carries
+// a size and a colour, React Native Text's own size where its caller gave
+// none, and Markdown.tsx gives each paragraph's block the answer's size,
+// line height and colour (inheritedTextStyle).
+//
+// VoiceOver: the text view has no accessibility of its own, so a link or a
+// citation inside it would read as plain words that can't be activated.
+// While a screen reader is on, every block is React Native's Text as before
+// (lib/screenReader.ts): links keep their role, citations are pills again
+// with their "Source n" label, and VoiceOver's own text selection still
+// works. The switch happens live when VoiceOver is turned on or off.
 import { UITextView } from "@bsky.app/react-native-uitextview";
-import { createContext, useContext } from "react";
+import { createContext, useContext, useMemo } from "react";
 import { Platform, Text as RNText, type TextProps } from "react-native";
 
-import { readingRole } from "@/lib/readingText";
+import { blockStyle, readingRole } from "@/lib/readingText";
+import { useScreenReader } from "@/lib/screenReader";
+import { colors } from "@/lib/theme";
 
 /** True inside a selectable block's text view on the iPhone. */
 const InBlock = createContext(false);
@@ -47,14 +63,19 @@ export function useInReadingBlock(): boolean {
   return useContext(InBlock);
 }
 
+/** What a block falls back on where its caller's style says nothing: React Native Text's size, the app's text colour. */
+const BLOCK_DEFAULTS = { fontSize: 14, color: colors.text };
+
 export function ReadingText(props: TextProps) {
-  const role = readingRole(Platform.OS, useContext(InBlock), props.selectable);
+  const role = readingRole(Platform.OS, useContext(InBlock), props.selectable, useScreenReader());
+  // Worked out only for a block, and again only when its style changes.
+  const style = useMemo(() => (role === "block" ? blockStyle(props.style as never, BLOCK_DEFAULTS) : null), [role, props.style]);
   if (role === "plain") return <RNText {...props} />;
   // A run is one of the block's own runs: it takes the block's styles and adds its own.
   if (role === "run") return <UITextView {...props} />;
   return (
     <InBlock.Provider value>
-      <UITextView uiTextView {...props} />
+      <UITextView uiTextView {...props} style={style!} />
     </InBlock.Provider>
   );
 }

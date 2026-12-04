@@ -18,7 +18,7 @@ import MarkdownView from "@ronradtke/react-native-markdown-display";
 
 import { citeAwareParser, safeImageUrl } from "@/lib/citations";
 import { inlineMathToUnicode } from "@/lib/inlineMath";
-import { holdsView } from "@/lib/readingText";
+import { holdsView, inheritedTextStyle } from "@/lib/readingText";
 import { cellAlign, cellPlainText, cellRuns, estimateColumnWidths, tableRows, type CellRun, type MDNode } from "@/lib/markdownTable";
 import { colors } from "@/lib/theme";
 import type { Source } from "@/lib/types";
@@ -79,9 +79,17 @@ export function Markdown({ children, sources, size = 16, onCite, onImage, varian
         // on the iPhone the formula inside the text view could not be tapped
         // or scrolled (lib/readingText.ts, holdsView). A picture is already
         // a block of its own beside the words, drawn as before.
-        textgroup: (node: any, children: any, _parent: any, st: any) => (holdsView(node)
-          ? <Text key={node.key} style={st.textgroup}>{children}</Text>
-          : <ReadingText key={node.key} style={st.textgroup} selectable>{children}</ReadingText>),
+        // The block carries the text style its words inherit (the body's,
+        // a heading's): the library draws a line break with no inherited
+        // style, and on the iPhone a run with no size of its own takes its
+        // block's, which would otherwise be none, so size 0, invisible
+        // (lib/readingText.ts, inheritedTextStyle).
+        textgroup: (node: any, children: any, parent: any, st: any) => {
+          const style = [inheritedTextStyle(parent, st), st.textgroup];
+          return holdsView(node)
+            ? <Text key={node.key} style={style}>{children}</Text>
+            : <ReadingText key={node.key} style={style} selectable>{children}</ReadingText>;
+        },
         link: (node: any, children: any) => {
           const href = String(node.attributes?.href || "");
           return (

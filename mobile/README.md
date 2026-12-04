@@ -40,20 +40,31 @@ handles: an answer's paragraphs, headings and list items, the take home, the
 Sources sheet's passages, the tools' reference text (exam guide, milestones,
 schedules, vital signs, equipment, resus drugs) and the calculators' results,
 and the Scribe's Don't miss and checks. Labels, buttons, fields and list rows
-are not selectable. Each paragraph is selected on its own; tables, code,
-pictures and drawn formulas are drawn as before.
+are not selectable, nor is any text inside something tapped (a card's
+header): a long press there would also tap it. Each paragraph is selected on
+its own; tables, code, pictures and drawn formulas are drawn as before. A
+Sources passage cut to six lines is selectable once Show all opens it.
 
 `src/components/ReadingText.tsx` does it: on the iPhone a selectable
 paragraph is a UITextView (`@bsky.app/react-native-uitextview`, a native
 module, so the iPhone needs a new build for it), on Android and in the
 browser build React Native's selectable Text. A citation inside a paragraph
 on the iPhone is drawn as a run of text rather than a pill, so it can still be
-tapped.
+tapped. Every run in a UITextView is given a font size and colour (its
+native default size is 0, which draws nothing). While VoiceOver is on, the
+iPhone uses React Native's Text instead, so links and citations keep their
+roles and labels (`src/lib/screenReader.ts`).
+
+`tests/reading-text-render.test.cjs` draws the answers, the Sources sheet and
+the tools' screens in Node (`tests/native-render.cjs`: the real components
+and text libraries, stand-ins for the native views) and checks each of these.
 
 An answer's Copy (and the take home's) gives the words without Markdown
 marks: citations as the numbers the chips show and the cited sources listed
-at the end (`src/lib/answerPlain.ts`). The website's Copy still gives the raw
-Markdown.
+at the end, lists spaced as on the screen, no gap where a picture was left
+out (`src/lib/answerPlain.ts`). A translated answer copies the translation,
+numbered as shown, with the sources it dropped still listed. The website's
+Copy still gives the raw Markdown.
 
 ## Builds and over-the-air updates
 

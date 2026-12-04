@@ -15,7 +15,8 @@ const path = require('path');
 
 const parser = require('@ronradtke/react-native-markdown-display/dist/lib/view/parser.js').default;
 const { citeAwareParser } = require('../src/lib/citations.ts');
-const { readingRole, holdsView } = require('../src/lib/readingText.ts');
+const ts = require('typescript');
+const { readingRole, holdsView, blockStyle, inheritedTextStyle, flatStyle } = require('../src/lib/readingText.ts');
 
 const SRC = path.join(__dirname, '..', 'src');
 const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8');
@@ -30,11 +31,34 @@ describe('readingRole: where a piece of reading text draws', () => {
     assert.equal(readingRole('ios', false, undefined), 'plain');
     assert.equal(readingRole('ios', false, false), 'plain');
   });
+  test('with a screen reader on, the iPhone draws ordinary Text too (links and citations keep their roles)', () => {
+    assert.equal(readingRole('ios', false, true, true), 'plain');
+    assert.equal(readingRole('ios', true, undefined, true), 'plain');
+  });
   test('Android and the browser build always draw ordinary Text (it selects in part there)', () => {
     for (const os of ['android', 'web']) {
       assert.equal(readingRole(os, false, true), 'plain');
       assert.equal(readingRole(os, true, true), 'plain');
     }
+  });
+});
+
+describe('every run\'s size and colour (the native run\'s own default size is 0)', () => {
+  test('blockStyle fills in a size and a colour where the caller gave none, and keeps what it gave', () => {
+    assert.deepEqual(blockStyle(undefined), { fontSize: 14, color: '#000' });
+    assert.deepEqual(blockStyle([{ fontSize: 15, lineHeight: 21 }, false, [{ color: 'red' }]]), { fontSize: 15, lineHeight: 21, color: 'red' });
+    assert.deepEqual(blockStyle({ marginTop: 4 }, { fontSize: 14, color: '#111' }), { marginTop: 4, fontSize: 14, color: '#111' });
+  });
+  test('inheritedTextStyle: the text props of every block around a paragraph, the nearest winning, layout left out', () => {
+    const styles = {
+      body: { color: '#222', fontSize: 16, lineHeight: 26 },
+      heading2: [{ fontSize: 18, lineHeight: 24, marginTop: 16 }, { fontWeight: '600' }],
+      blockquote: { paddingLeft: 12 },
+    };
+    // Nearest first, as the library hands a rule its parents.
+    assert.deepEqual(inheritedTextStyle([{ type: 'heading2' }, { type: 'body' }], styles), { color: '#222', fontSize: 18, lineHeight: 24, fontWeight: '600' });
+    assert.deepEqual(inheritedTextStyle([{ type: 'paragraph' }, { type: 'blockquote' }, { type: 'body' }], styles), { color: '#222', fontSize: 16, lineHeight: 26 });
+    assert.deepEqual(flatStyle(null), {});
   });
 });
 
@@ -71,12 +95,14 @@ describe('the reading screens draw their reading text selectable', () => {
     'components/calc.tsx': { selectable: ['st.verdictText', 'st.verdictSub', 'st.v, strong', 'st.sub', 'st.source'], plain: ['st.label', 'st.k', 'st.choiceText', 'st.panelTitle'] },
     'app/(app)/tools/exam.tsx': { selectable: ['st.overview', 'st.method', 'st.normal', 'st.pearlText', 'st.scaleText'], plain: ['st.title', 'st.stepLabel', 'st.grade'] },
     'app/(app)/tools/milestones.tsx': { selectable: ['st.item'], plain: ['st.title', 'st.age'] },
-    'app/(app)/tools/catchup.tsx': { selectable: ['st.note', 'st.bullet'], plain: ['st.name', 'st.doseTitle'] },
+    // st.min sits in the card's header, a button: plain (a long press there would open or close the card).
+    'app/(app)/tools/catchup.tsx': { selectable: ['st.note', 'st.bullet'], plain: ['st.name', 'st.doseTitle', 'st.min'] },
     'app/(app)/tools/vaccines.tsx': { selectable: ['st.notes'], plain: ['st.name', 'st.h2'] },
     'app/(app)/tools/vitals.tsx': { selectable: ['st.note'], plain: ['st.title', 'st.k'] },
     'app/(app)/tools/calc/resus.tsx': { selectable: ['st.dose', 'st.ind'], plain: ['st.name, { color }'] },
     'app/(app)/tools/calc/asthma.tsx': { selectable: ['st.tileTitle', 'st.actionTitle', 'st.cite'], plain: ['st.qText', 'st.h2'] },
-    'components/SourcesSheet.tsx': { selectable: ['st.excerpt', 'st.paper'], plain: ['st.h1', 'st.meta'] },
+    // st.excerpt is selectable once whole (selectable={!cut}; tests/reading-text-render.test.cjs draws it).
+    'components/SourcesSheet.tsx': { selectable: ['st.paper'], plain: ['st.h1', 'st.meta'] },
     'components/scribe/NoteCard.tsx': { selectable: ['st.point', 'st.why', 'st.checksItem'], plain: ['sc.title', 'st.checksTitle'] },
   };
   for (const [file, { selectable, plain }] of Object.entries(SCREENS)) {
@@ -94,8 +120,78 @@ describe('the reading screens draw their reading text selectable', () => {
   test('an answer\'s paragraphs: every run drawn with ReadingText, each group of runs a selectable block', () => {
     const md = read('components/Markdown.tsx');
     assert.ok(md.includes('textcomponent={ReadingText}'));
-    assert.ok(md.includes('<ReadingText key={node.key} style={st.textgroup} selectable>{children}</ReadingText>'));
+    assert.ok(md.includes('<ReadingText key={node.key} style={style} selectable>{children}</ReadingText>'));
+    // The block carries the text style its words inherit, so no run is left with no size (tests/reading-text-render.test.cjs).
+    assert.ok(md.includes('const style = [inheritedTextStyle(parent, st), st.textgroup];'));
     // A citation inside a block on the iPhone is a run of words, never a view it couldn't tap.
     assert.ok(md.includes('const inBlock = useInReadingBlock();'));
+  });
+});
+
+// A long press that selects also fires the onPress of anything around it when
+// the finger lifts (React Native's Pressability, with no onLongPress to take
+// it), so selectable text must never sit inside something tapped. The render
+// test checks the screens it draws; this checks every file, following
+// components across files: any component that draws selectable text (or
+// draws one that does) must not be used inside an element with onPress or
+// onLongPress.
+describe('no selectable text inside something tapped, in any file', () => {
+  const files = [];
+  (function walk(dir) {
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f);
+      if (fs.statSync(p).isDirectory()) walk(p); else if (p.endsWith('.tsx')) files.push(p);
+    }
+  })(SRC);
+  const parsed = files.map((f) => ({ f, sf: ts.createSourceFile(f, fs.readFileSync(f, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX) }));
+  const isJsx = (n) => ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n);
+  const opening = (n) => (ts.isJsxElement(n) ? n.openingElement : n);
+  const tag = (n) => opening(n).tagName.getText();
+  // A prop that is set, and not set to {false}.
+  const has = (n, name) => opening(n).attributes.properties.some((a) => ts.isJsxAttribute(a) && a.name.getText() === name && a.initializer?.getText() !== '{false}');
+
+  // Each component (a capitalised function or const) → the tags it draws, and whether it draws selectable text itself.
+  const components = new Map();
+  for (const { sf } of parsed) {
+    const visit = (n, owner) => {
+      if ((ts.isFunctionDeclaration(n) || ts.isVariableDeclaration(n)) && n.name && /^[A-Z]/.test(n.name.getText())) owner = n.name.getText();
+      if (owner && isJsx(n)) {
+        if (!components.has(owner)) components.set(owner, { tags: new Set(), selectable: false });
+        components.get(owner).tags.add(tag(n));
+        if (has(n, 'selectable')) components.get(owner).selectable = true;
+      }
+      ts.forEachChild(n, (c) => visit(c, owner));
+    };
+    visit(sf, null);
+  }
+  // ReadingText itself only passes `selectable` on; its callers decide.
+  const drawsSelectable = new Set([...components].filter(([name, c]) => c.selectable && name !== 'ReadingText').map(([name]) => name));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const [name, c] of components) {
+      if (!drawsSelectable.has(name) && [...c.tags].some((t) => drawsSelectable.has(t))) { drawsSelectable.add(name); grew = true; }
+    }
+  }
+
+  test('the walk finds the components that draw selectable text', () => {
+    for (const name of ['Markdown', 'Verdict', 'Paper', 'NoteCard']) assert.ok(drawsSelectable.has(name), name);
+  });
+
+  test('none is used inside an element with onPress or onLongPress', () => {
+    const found = [];
+    for (const { f, sf } of parsed) {
+      const visit = (n, around) => {
+        if (isJsx(n)) {
+          if (has(n, 'selectable') || drawsSelectable.has(tag(n))) {
+            const tapped = around.find((a) => has(a, 'onPress') || has(a, 'onLongPress'));
+            if (tapped) found.push(`${path.relative(SRC, f)}:${sf.getLineAndCharacterOfPosition(n.getStart()).line + 1} <${tag(n)}> inside <${tag(tapped)}>`);
+          }
+          around = [...around, n];
+        }
+        ts.forEachChild(n, (c) => visit(c, around));
+      };
+      visit(sf, []);
+    }
+    assert.deepEqual(found, []);
   });
 });

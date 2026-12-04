@@ -3,7 +3,7 @@
 // the search found but the answer didn't use; for admins its priority,
 // boost and score), at most two plain-word badges, and the passage the
 // assistant was given — six lines, with Show all for the whole of it (up to
-// 10,000 characters). Opened from "N sources", or a citation pill: that
+// 10,000 characters); a short one whole. Opened from "N sources", or a citation pill: that
 // source is open in full, tinted, with a blue bar, and scrolled to. A PubMed
 // paper shows its reference, its PMID linking to PubMed, labelled PubMed.
 import { useRef, useState } from "react";
@@ -18,6 +18,8 @@ import { ReadingText } from "./ReadingText";
 
 /** The most of a passage Show all shows: 10,000 characters. */
 export const EXCERPT_MAX = 10_000;
+/** A passage longer than this is cut to six lines, with Show all. */
+const EXCERPT_CUT = 280;
 
 export function sourceNumber(s: Source, i: number): string {
   return String(s.number ?? i + 1);
@@ -57,6 +59,15 @@ export function SourcesSheet({ sources, focus, onClose, question, isAdmin = fals
             const focused = identity === focus;
             const excerpt = String(s.excerpt || "").trim().slice(0, EXCERPT_MAX);
             const full = open[identity] || focused;
+            // A long passage shows six lines until Show all. While cut it is
+            // not selectable: Android can drop the "…" of a selectable Text
+            // cut to a number of lines (reported against React Native's
+            // selectable TextView), so the cut would not show. The iPhone's
+            // text view does show it; one rule keeps the two phones alike.
+            // Selecting is for the whole passage, which Show all opens. A
+            // short one (280 characters or fewer) is shown whole and
+            // selectable from the start, so nothing is cut without Show all.
+            const cut = !full && excerpt.length > EXCERPT_CUT;
             const badges = sourceBadges(s);
             const meta = sourceMeta(s, isAdmin);
             return (
@@ -78,8 +89,8 @@ export function SourcesSheet({ sources, focus, onClose, question, isAdmin = fals
                       {badges.map((b) => <Text key={b} style={[st.badge, focused && { backgroundColor: colors.card }]}>{b}</Text>)}
                     </View>
                   ) : null}
-                  {excerpt ? <ReadingText selectable style={st.excerpt} numberOfLines={full ? undefined : 6}>{excerpt}</ReadingText> : null}
-                  {excerpt && !full && excerpt.length > 280 ? (
+                  {excerpt ? <ReadingText selectable={!cut} style={st.excerpt} numberOfLines={cut ? 6 : undefined}>{excerpt}</ReadingText> : null}
+                  {cut ? (
                     <Pressable onPress={() => setOpen((o) => ({ ...o, [identity]: true }))} hitSlop={8} style={st.more} accessibilityRole="button" accessibilityLabel="Show all">
                       <Text style={st.moreText}>Show all</Text>
                     </Pressable>

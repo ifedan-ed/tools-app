@@ -618,10 +618,10 @@ export function ChatScreen() {
 
   // A question copies as typed. An answer copies its words (lib/answerPlain.ts:
   // no Markdown marks, citations as the chips' numbers, its sources named at
-  // the end), as shown: the translation while one shows, an old clipped
-  // answer's retained full text. the owner, 2026-12-04: the website copies the
-  // raw Markdown, which pasted badly. A question says so; an answer's Copy
-  // ticks instead (the action row).
+  // the end), as shown: the translation while one shows (with the sources it
+  // dropped), an old clipped answer's retained full text. the owner, 2026-12-04:
+  // the website copies the raw Markdown, which pasted badly. A question says
+  // so; an answer's Copy ticks instead (the action row).
   const copy = async (m: ChatMessage) => {
     if (m.role === "user") {
       await Clipboard.setStringAsync(m.content);
@@ -629,7 +629,13 @@ export function ChatScreen() {
       return;
     }
     const translation = translated[shown.indexOf(m)];
-    await Clipboard.setStringAsync(answerPlainText(translation ? translation.text : messagePresentation(m).answer, m.sources));
+    const answer = messagePresentation(m).answer;
+    // A translation is numbered by the answer as shown and translated from the
+    // message's text, as MessageList's Answer draws it; the sources it dropped
+    // are listed too, as they are under it on the screen.
+    await Clipboard.setStringAsync(translation
+      ? answerPlainText(translation.text, m.sources, { shown: answer, original: m.content })
+      : answerPlainText(answer, m.sources));
   };
 
   const edit = (index: number) => composer.current?.setText(editText(shown[index]));

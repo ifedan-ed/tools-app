@@ -44,7 +44,39 @@ describe('answerPlainText', () => {
   test('inline maths as readable text, code blocks as written, pictures left out', () => {
     assert.equal(answerPlainText('Area is $r^2$.'), 'Area is r².');
     assert.equal(answerPlainText('```\nx = [1]\n```'), 'x = [1]');
-    assert.equal(answerPlainText('Before ![rash](data:image/png;base64,AAAA) after'), 'Before  after');
+    assert.equal(answerPlainText('Before ![rash](data:image/png;base64,AAAA) after'), 'Before after');
+  });
+
+  test('a picture left out leaves no space behind: none leading a paragraph or a line, none doubled, none before punctuation', () => {
+    const pic = '![rash](data:image/png;base64,AAAA)';
+    assert.equal(answerPlainText(`${pic} Look at the rash.`), 'Look at the rash.');
+    assert.equal(answerPlainText(`First line\n${pic} second line`), 'First line\nsecond line');
+    assert.equal(answerPlainText(`- ${pic} an item`), '- an item');
+    assert.equal(answerPlainText(`A rash ${pic}.`), 'A rash.');
+    // Code keeps its own spaces.
+    assert.equal(answerPlainText(`${pic} \`  x\``), '  x');
+  });
+
+  test('two lists in a row keep a blank line between them, as on the screen', () => {
+    assert.equal(answerPlainText('- one\n- two\n\n1. first\n2. second'), '- one\n- two\n\n1. first\n2. second');
+    assert.equal(answerPlainText('- one\n- two\n\n* three'), '- one\n- two\n\n- three');
+  });
+
+  test('a loose list (items written with blank lines) keeps its blank lines; a tight one, nested lists too, does not', () => {
+    assert.equal(answerPlainText('- one\n\n- two\n\n- three'), '- one\n\n- two\n\n- three');
+    assert.equal(answerPlainText('1. one\n\n   more of one\n2. two'), '1. one\n\n   more of one\n\n2. two');
+    assert.equal(answerPlainText('- one\n  - a\n  - b\n- two'), '- one\n  - a\n  - b\n- two');
+    assert.equal(answerPlainText('Before\n\n- one\n- two\n\nAfter'), 'Before\n\n- one\n- two\n\nAfter');
+  });
+
+  test('a translation: numbered as the screen numbers it, the sources the translation dropped still listed', () => {
+    const original = 'Give [2] then [1] and [3].';
+    // The screen numbers by the answer as shown (Red Book 1, Nelson 2, Never cited 3), and the translation dropped [1] and [3].
+    const out = answerPlainText('Donner [2].', SOURCES, { shown: original, original });
+    assert.equal(out, `Donner [1].\n\n${SOURCES_HEADING}\n[1] Red Book\n[2] Nelson, page 12\n[3] Never cited`);
+    // Nothing dropped: the cited ones only.
+    assert.equal(answerPlainText('Donner [2] puis [1].', SOURCES, { shown: 'Give [2] then [1].', original: 'Give [2] then [1].' }),
+      `Donner [1] puis [2].\n\n${SOURCES_HEADING}\n[1] Red Book\n[2] Nelson, page 12`);
   });
 
   test('sourceText names a book with its pages and a PubMed paper by its reference', () => {
