@@ -2,6 +2,8 @@
 // follows every tap, with the website's own rules (src/lib/asthma.ts →
 // src/shared/calculators/asthma.js). A control review or an acute
 // exacerbation. Nothing is stored or sent: the answers live in this screen.
+// The result's words can be selected in part (ReadingText); the questions
+// and choices can't, and Copy takes the whole summary.
 import { useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,6 +12,7 @@ import * as Sharing from "expo-sharing";
 
 import { Header } from "@/components/Header";
 import { Icon, type IconName } from "@/components/Icon";
+import { ReadingText } from "@/components/ReadingText";
 import { Segmented, tap, useToast } from "@/components/ui";
 import { asthma, emptyInput, summaryAsHtml, type AsthmaInput, type BandId, type Tone } from "@/lib/asthma";
 import { shareText } from "@/lib/chatExport";
@@ -103,7 +106,7 @@ function Bullets({ items, color }: { items: string[]; color?: string }) {
       {items.map((i) => (
         <View key={i} style={{ flexDirection: "row", gap: 8 }}>
           <Text style={[st.body, { color: color || colors.subtle }]}>•</Text>
-          <Text style={[st.body, { flex: 1 }, color ? { color } : null]}>{i}</Text>
+          <ReadingText selectable style={[st.body, { flex: 1 }, color ? { color } : null]}>{i}</ReadingText>
         </View>
       ))}
     </View>
@@ -123,7 +126,7 @@ function Block({ k, icon, children }: { k: string; icon?: IconName; children: Re
 }
 
 function Cite({ text }: { text: string }) {
-  return <Text style={st.cite}>{text}</Text>;
+  return <ReadingText selectable style={st.cite}>{text}</ReadingText>;
 }
 
 function Tile({ k, title, sub, tone, children }: { k: string; title: string; sub?: string; tone: Tone; children?: ReactNode }) {
@@ -131,8 +134,8 @@ function Tile({ k, title, sub, tone, children }: { k: string; title: string; sub
   return (
     <View style={[st.tile, { backgroundColor: t.bg, borderColor: t.bd }]} accessibilityRole="summary">
       <Text style={[st.k, tone === "critical" && { color: "#fff" }]}>{k}</Text>
-      <Text style={[st.tileTitle, { color: tone === "none" ? colors.text : t.fg }]}>{title}</Text>
-      {sub ? <Text style={[st.tileSub, tone === "critical" && { color: "#fff" }]}>{sub}</Text> : null}
+      <ReadingText selectable style={[st.tileTitle, { color: tone === "none" ? colors.text : t.fg }]}>{title}</ReadingText>
+      {sub ? <ReadingText selectable style={[st.tileSub, tone === "critical" && { color: "#fff" }]}>{sub}</ReadingText> : null}
       {children}
     </View>
   );
@@ -302,9 +305,9 @@ export default function Asthma() {
                 {result.action ? (
                   <View style={[st.action, { backgroundColor: TONES[result.action.tone].bg, borderColor: TONES[result.action.tone].bd }]}>
                     <Text style={st.k}>What GINA suggests</Text>
-                    <Text style={[st.actionTitle, { color: TONES[result.action.tone].fg }]}>
+                    <ReadingText selectable style={[st.actionTitle, { color: TONES[result.action.tone].fg }]}>
                       {result.action.label}{result.plan ? ` → ${result.plan.label}` : ""}{result.track ? `  ·  Track ${result.track}` : ""}
-                    </Text>
+                    </ReadingText>
                     <Bullets items={result.action.reasons} color={colors.text} />
                   </View>
                 ) : (
@@ -313,7 +316,7 @@ export default function Asthma() {
                 {result.initialRows.length ? (
                   <Block k="GINA's starting treatment by symptoms">
                     {result.initialRows.map((r) => (
-                      <View key={r.when} style={st.row}><Text style={st.rowK}>{r.when}</Text><Text style={st.body}>{band === "12+" ? `Track 1: ${r.t1}\nTrack 2: ${r.t2}` : r.text}</Text></View>
+                      <View key={r.when} style={st.row}><Text style={st.rowK}>{r.when}</Text><ReadingText selectable style={st.body}>{band === "12+" ? `Track 1: ${r.t1}\nTrack 2: ${r.t2}` : r.text}</ReadingText></View>
                     ))}
                     <Cite text={band === "12+" ? "SG Table 3, p.22" : "SG Table 4, p.28"} />
                   </Block>
@@ -323,11 +326,11 @@ export default function Asthma() {
                     {result.plan.options.map((o) => (
                       <View key={o.text} style={[st.option, o.preferred && st.optionPref]}>
                         {o.preferred ? <Text style={st.pref}>Preferred</Text> : null}
-                        <Text style={st.body}>{o.text}</Text>
-                        {o.dose ? <Text style={st.dose}>{o.dose}</Text> : null}
+                        <ReadingText selectable style={st.body}>{o.text}</ReadingText>
+                        {o.dose ? <ReadingText selectable style={st.dose}>{o.dose}</ReadingText> : null}
                       </View>
                     ))}
-                    {result.plan.note ? <Text style={st.note}>{result.plan.note}</Text> : null}
+                    {result.plan.note ? <ReadingText selectable style={st.note}>{result.plan.note}</ReadingText> : null}
                     <Cite text={result.plan.source} />
                   </Block>
                 ) : null}
@@ -341,7 +344,7 @@ export default function Asthma() {
                   </Block>
                 ) : null}
                 {result.checks ? <Block k="Check before stepping up" icon="lists"><Bullets items={result.checks.items} /><Cite text={result.checks.source} /></Block> : null}
-                {result.notes.map((n) => <Text key={n} style={st.note}>{n}</Text>)}
+                {result.notes.map((n) => <ReadingText key={n} selectable style={st.note}>{n}</ReadingText>)}
                 <Block k="When to refer" icon="steth">
                   {result.refer.now ? <Bullets items={result.refer.reasons} color={TONES.bad.fg} /> : <Text style={st.sub}>Nothing in the answers calls for referral now.</Text>}
                   <Text style={[st.k, { marginTop: 6 }]}>All GINA reasons to refer</Text>
@@ -355,7 +358,7 @@ export default function Asthma() {
             {band ? (
               <View style={st.foot}>
                 <Text style={st.disclaimer}>This supports, not replaces, clinical judgement.</Text>
-                <Text style={st.cite}>Source: {mode === "acute" ? acute?.source : result?.source} SG = Summary Guide; Report = Strategy Report.</Text>
+                <ReadingText selectable style={st.cite}>Source: {mode === "acute" ? acute?.source : result?.source} SG = Summary Guide; Report = Strategy Report.</ReadingText>
                 <View style={st.actions}>
                   <ActionBtn icon="copy" label="Copy" onPress={copy} primary />
                   <ActionBtn icon="share" label="Share" onPress={share} />

@@ -28,7 +28,8 @@ import { messagePresentation } from "./chats";
 import { orderSourcesByCitation } from "./citations";
 import { canPrintPdf, pdfFromHtml } from "./print";
 import { figureUri } from "./figures";
-import { isPubMedSource, pagesText, paperCitation, paperUrl } from "./sourceLabels";
+import { sourceText } from "./answerPlain";
+import { isPubMedSource, paperUrl } from "./sourceLabels";
 import type { ChatMessage, ImageJob, Source } from "./types";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -52,15 +53,6 @@ export function chatImageJobs(chat: ExportChat): string[] {
 export function imagesLeftOut(count: number): string {
   if (count <= 0) return "";
   return `(${count} generated image${count === 1 ? "" : "s"} not included)`;
-}
-
-// A source in words: "Title, page p" ("pages p, q" for a book cited at
-// several), or for a PubMed paper its Vancouver reference with DOI and
-// "PMID: n" (the website's printed reference list, sourceLabels.js).
-function sourceText(s: Source): string {
-  if (isPubMedSource(s)) return `${paperCitation(s, true)}${s.pmid ? ` PMID: ${s.pmid}.` : ""}`;
-  const pages = pagesText(s);
-  return `${s.title || s.resource || "Source"}${pages ? `, ${pages}` : ""}`;
 }
 
 // "[n] " and the source in words: Share as text's line.

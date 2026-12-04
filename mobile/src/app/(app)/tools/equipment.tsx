@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Header } from "@/components/Header";
+import { ReadingText } from "@/components/ReadingText";
 import { Chip } from "@/components/ui";
 import equipment from "@/reference/equipment.json";
 import { colors, gutter } from "@/lib/theme";
@@ -30,7 +31,7 @@ export default function Equipment() {
             <View key={f} style={st.row}><Text style={st.k}>{label}</Text><Text style={st.v}>{g[f]}</Text></View>
           ))}
         </View>
-        <Text style={st.src}>{equipment.source}</Text>
+        <ReadingText selectable style={st.src}>{equipment.source}</ReadingText>
       </ScrollView>
     </SafeAreaView>
   );

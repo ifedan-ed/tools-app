@@ -44,23 +44,26 @@ function extractFunction(src, name) {
 }
 const webCitationNumbersIn = extractFunction(WEBSITE, 'citationNumbersIn');
 
-describe('Copy — the raw markdown, citation markers included', () => {
-  test('the website stores and copies the answer unmodified', () => {
+describe('Copy — a question as typed, an answer as its words', () => {
+  test('the website still copies the raw answer (the app departs from it on purpose)', () => {
+    // the owner, 2026-12-04: the raw Markdown pasted badly ("can't copy well"),
+    // so an answer's Copy now gives its words (lib/answerPlain.ts, tested in
+    // answer-plain.test.cjs). This pins what the website does, so a change
+    // there is noticed.
     assert.ok(WEBSITE.includes("bubble.assistantRawContent = String(content || '');"), 'the website stopped storing the raw content unmodified; recheck this test');
     assert.ok(
       WEBSITE.includes("copyQuietly(msgBubble && msgBubble.assistantRawContent !== undefined ? msgBubble.assistantRawContent : '', msgCopy, isAnswer ? 'Answer copied' : 'Question copied');"),
-      'the website\'s message-copy handler moved; recheck it still copies assistantRawContent unmodified',
+      'the website\'s message-copy handler moved; recheck this test',
     );
   });
 
-  test('the app copies the message content directly — no withoutCitations, no other transform', () => {
-    // withoutCitations is gone from lib/format.ts: this was the one place
-    // that called it, and the fix is removing the call, not routing around it.
+  test('a question copies as typed; an answer copies its words as shown, translation included', () => {
+    // withoutCitations is gone from lib/format.ts for good: citations stay, as the chips' numbers.
     const FORMAT = read(path.join('mobile', 'src', 'lib', 'format.ts'));
-    assert.equal(FORMAT.includes('withoutCitations'), false, 'withoutCitations should be removed from format.ts entirely, not just unused here');
+    assert.equal(FORMAT.includes('withoutCitations'), false, 'withoutCitations should stay removed from format.ts');
     const copyFn = CHAT_SCREEN.slice(CHAT_SCREEN.indexOf('const copy = async (m: ChatMessage)'), CHAT_SCREEN.indexOf('const edit = ('));
-    assert.ok(copyFn.includes('Clipboard.setStringAsync(m.content)'), 'copy() should hand Clipboard the message content unmodified');
-    assert.equal(copyFn.includes('withoutCitations'), false);
+    assert.ok(copyFn.includes('Clipboard.setStringAsync(m.content)'), 'a question is copied as typed');
+    assert.ok(copyFn.includes('answerPlainText(translation ? translation.text : messagePresentation(m).answer, m.sources)'), 'an answer is copied as its words, as shown');
   });
 
   test('every row gets Copy, user and assistant alike — appendMessageNode builds data-assistant-msg-copy for both roles', () => {

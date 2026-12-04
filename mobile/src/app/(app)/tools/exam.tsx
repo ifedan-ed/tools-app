@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Header } from "@/components/Header";
+import { ReadingText } from "@/components/ReadingText";
 import { Chip, Segmented } from "@/components/ui";
 import guide from "@/reference/pe-guide.json";
 import { colors, gutter } from "@/lib/theme";
@@ -31,26 +32,26 @@ export default function Exam() {
         <View style={st.chips}>{ages.map((k) => <Chip key={k} label={AGES[k].label.replace(/\s*\(.*\)$/, "")} on={k === age} onPress={() => setAge(k)} />)}</View>
         <Segmented value={sys} onChange={setSys} options={[["resp", "Chest"], ["cv", "Heart"], ["neuro", "Neuro"], ["msk", "MSK"]]} />
         <Text style={st.ageLabel}>{AGES[age].label}</Text>
-        <Text style={st.overview}>{system.overview}</Text>
+        <ReadingText selectable style={st.overview}>{system.overview}</ReadingText>
         {system.components.map((c) => (
           <View key={c.name} style={st.card}>
             <Text style={st.title}>{c.name}</Text>
-            {c.significance ? <Text style={st.sig}>{c.significance}</Text> : null}
+            {c.significance ? <ReadingText selectable style={st.sig}>{c.significance}</ReadingText> : null}
             {c.steps.map((s) => (
               <View key={s.label} style={st.step}>
                 <Text style={st.stepLabel}>{s.label}</Text>
-                <Text style={st.method}>{s.method}</Text>
-                <Text style={st.normal}>Normal: {s.normal}</Text>
+                <ReadingText selectable style={st.method}>{s.method}</ReadingText>
+                <ReadingText selectable style={st.normal}>Normal: {s.normal}</ReadingText>
               </View>
             ))}
-            {c.pearl ? <View style={st.pearl}><Text style={st.pearlText}>{c.pearl}</Text></View> : null}
+            {c.pearl ? <View style={st.pearl}><ReadingText selectable style={st.pearlText}>{c.pearl}</ReadingText></View> : null}
           </View>
         ))}
         {(SYSTEM_SCALES[sys] || []).filter((k) => SCALES[k]).map((k) => (
           <View key={k} style={st.card}>
             <Text style={st.title}>{SCALES[k].title}</Text>
             {SCALES[k].rows.map(([grade, text]) => (
-              <View key={grade} style={st.scaleRow}><Text style={st.grade}>{grade}</Text><Text style={st.scaleText}>{text}</Text></View>
+              <View key={grade} style={st.scaleRow}><Text style={st.grade}>{grade}</Text><ReadingText selectable style={st.scaleText}>{text}</ReadingText></View>
             ))}
           </View>
         ))}
@@ -60,9 +61,9 @@ export default function Exam() {
             {MURMURS.map((m) => (
               <View key={m.name} style={st.step}>
                 <Text style={st.stepLabel}>{m.name}</Text>
-                <Text style={st.method}>{m.age} · {m.location}</Text>
-                <Text style={st.method}>{m.character}</Text>
-                <Text style={st.normal}>{m.confirm}</Text>
+                <ReadingText selectable style={st.method}>{m.age} · {m.location}</ReadingText>
+                <ReadingText selectable style={st.method}>{m.character}</ReadingText>
+                <ReadingText selectable style={st.normal}>{m.confirm}</ReadingText>
               </View>
             ))}
           </View>

@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Header } from "@/components/Header";
+import { ReadingText } from "@/components/ReadingText";
 import { Chip, Segmented } from "@/components/ui";
 import { BY_VACCINE, VISITS, doseLabel, vaccineName } from "@/lib/schedule";
 import { colors, gutter } from "@/lib/theme";
@@ -31,10 +32,10 @@ export default function Vaccines() {
                   <Text style={st.name}>{vaccineName(d.vaccine)}</Text>
                   <Text style={[st.dose, typeof d.dose === "number" ? st.doseNum : null]}>{doseLabel(d.dose)}</Text>
                 </View>
-                {d.notes ? <Text style={st.notes}>{d.notes}</Text> : null}
+                {d.notes ? <ReadingText selectable style={st.notes}>{d.notes}</ReadingText> : null}
               </View>
             ))}
-            <Text style={st.src}>AAP/ACIP 2025</Text>
+            <ReadingText selectable style={st.src}>AAP/ACIP 2025</ReadingText>
           </ScrollView>
         </>
       ) : (
@@ -47,13 +48,13 @@ export default function Vaccines() {
                   <Text style={st.when}>{x.label}</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={[st.what, typeof x.dose === "number" ? st.doseNum : null]}>{doseLabel(x.dose)}</Text>
-                    {x.notes ? <Text style={st.notes}>{x.notes}</Text> : null}
+                    {x.notes ? <ReadingText selectable style={st.notes}>{x.notes}</ReadingText> : null}
                   </View>
                 </View>
               ))}
             </View>
           ))}
-          <Text style={st.src}>AAP/ACIP 2025</Text>
+          <ReadingText selectable style={st.src}>AAP/ACIP 2025</ReadingText>
         </ScrollView>
       )}
     </SafeAreaView>

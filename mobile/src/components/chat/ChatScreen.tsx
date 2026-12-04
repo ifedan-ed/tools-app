@@ -37,6 +37,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 
 import { api, ApiError } from "@/lib/api";
 import { setBusy } from "@/lib/busy";
+import { answerPlainText } from "@/lib/answerPlain";
 import { editText, regenerateTarget } from "@/lib/chatActions";
 import { downloadTranscript, singleAnswerMessages } from "@/lib/chatExport";
 import { draftKey, fetchChat, messagePresentation, newKey, postChat, saveDraft, savedMessages } from "@/lib/chats";
@@ -615,12 +616,20 @@ export function ChatScreen() {
 
   const lastAssistant = shown.length && shown[shown.length - 1].role === "assistant" ? shown.length - 1 : -1;
 
-  // Copies the raw markdown, citation markers included — what the website's
-  // own Copy puts on the clipboard. A question says so; an answer's Copy
+  // A question copies as typed. An answer copies its words (lib/answerPlain.ts:
+  // no Markdown marks, citations as the chips' numbers, its sources named at
+  // the end), as shown: the translation while one shows, an old clipped
+  // answer's retained full text. the owner, 2026-12-04: the website copies the
+  // raw Markdown, which pasted badly. A question says so; an answer's Copy
   // ticks instead (the action row).
   const copy = async (m: ChatMessage) => {
-    await Clipboard.setStringAsync(m.content);
-    if (m.role === "user") toast("Question copied");
+    if (m.role === "user") {
+      await Clipboard.setStringAsync(m.content);
+      toast("Question copied");
+      return;
+    }
+    const translation = translated[shown.indexOf(m)];
+    await Clipboard.setStringAsync(answerPlainText(translation ? translation.text : messagePresentation(m).answer, m.sources));
   };
 
   const edit = (index: number) => composer.current?.setText(editText(shown[index]));

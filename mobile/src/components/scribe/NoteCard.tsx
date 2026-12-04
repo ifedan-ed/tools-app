@@ -17,6 +17,7 @@ import type { Draft } from "@/lib/scribe/drafts";
 import { canRedo, canUndo } from "@/lib/scribe/write";
 import { colors } from "@/lib/theme";
 import { Icon, type IconName } from "../Icon";
+import { ReadingText } from "../ReadingText";
 import { tap, useToast } from "../ui";
 import { sc } from "./styles";
 
@@ -95,8 +96,8 @@ export function NoteCard({ draft, title, text, onText, onUndo, onRedo, features,
           <Text style={sc.title}>Don&apos;t miss</Text>
           {missed.isLoading ? <Text style={sc.muted}>Checking what not to miss…</Text> : points.map((p, i) => (
             <View key={i} style={{ gap: 2 }}>
-              <Text style={st.point}>• {p.point}</Text>
-              {p.why ? <Text style={st.why}>{p.why}</Text> : null}
+              <ReadingText selectable style={st.point}>• {p.point}</ReadingText>
+              {p.why ? <ReadingText selectable style={st.why}>{p.why}</ReadingText> : null}
             </View>
           ))}
         </View>
@@ -122,9 +123,9 @@ export function Checks({ dropped, issues }: { dropped: string[]; issues: string[
       {open ? (
         <>
           {dropped.length ? <Text style={st.checksSub}>In the input but not in the note:</Text> : null}
-          {dropped.map((d, i) => <Text key={`d${i}`} style={st.checksItem}>• {d}</Text>)}
+          {dropped.map((d, i) => <ReadingText key={`d${i}`} selectable style={st.checksItem}>• {d}</ReadingText>)}
           {issues.length ? <Text style={st.checksSub}>Template:</Text> : null}
-          {issues.map((d, i) => <Text key={`t${i}`} style={st.checksItem}>• {d}</Text>)}
+          {issues.map((d, i) => <ReadingText key={`t${i}`} selectable style={st.checksItem}>• {d}</ReadingText>)}
         </>
       ) : null}
     </View>

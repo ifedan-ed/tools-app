@@ -11,6 +11,7 @@ import * as Clipboard from "expo-clipboard";
 import { useQuery } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { answerPlainText } from "@/lib/answerPlain";
 import { exportTakeHomePdf, PDF_UNAVAILABLE, shareText } from "@/lib/chatExport";
 import { TRANSLATE_NAMES, translateLanguages } from "@/lib/notekit/requests";
 import { emailTakehome, generateTakehome } from "@/lib/takehome";
@@ -69,7 +70,8 @@ export function TakeHomeSheet({ visible, answer, onClose }: { visible: boolean; 
     setBusy(false);
   };
 
-  const copy = async () => { tap(); await Clipboard.setStringAsync(shown.trim()); toast("Take home copied"); };
+  // The words, without Markdown marks (lib/answerPlain.ts), ready to paste into a message to the family.
+  const copy = async () => { tap(); await Clipboard.setStringAsync(answerPlainText(shown)); toast("Take home copied"); };
   const share = async () => {
     tap();
     if (!shown.trim()) return;

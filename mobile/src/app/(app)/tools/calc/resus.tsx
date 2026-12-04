@@ -4,6 +4,7 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { CalcScreen, Field, Panel, Source, num } from "@/components/calc";
+import { ReadingText } from "@/components/ReadingText";
 import { resusDose, resusMeds } from "@/lib/calcs";
 import { colors } from "@/lib/theme";
 
@@ -24,13 +25,13 @@ export default function ResusDrugs() {
               <View key={med.name} style={[st.card, { borderColor: `${color}55` }]}>
                 <View style={[st.head, { backgroundColor: `${color}12` }]}>
                   <Text style={[st.name, { color }]}>{med.name}</Text>
-                  <Text style={st.ind}>{med.indication}</Text>
+                  <ReadingText selectable style={st.ind}>{med.indication}</ReadingText>
                 </View>
                 <View style={st.body}>
-                  <Text style={st.dose}>{r.dose}</Text>
-                  {r.extra ? <Text style={st.extra}>{r.extra}</Text> : null}
-                  <Text style={st.meta}>{r.max}</Text>
-                  <Text style={st.meta}><Text style={st.metaKey}>Route </Text>{med.route}</Text>
+                  <ReadingText selectable style={st.dose}>{r.dose}</ReadingText>
+                  {r.extra ? <ReadingText selectable style={st.extra}>{r.extra}</ReadingText> : null}
+                  <ReadingText selectable style={st.meta}>{r.max}</ReadingText>
+                  <ReadingText selectable style={st.meta}><ReadingText style={st.metaKey}>Route </ReadingText>{med.route}</ReadingText>
                 </View>
               </View>
             );

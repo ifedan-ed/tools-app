@@ -4,6 +4,13 @@
 // both computed by the website's own public/js/assistant/citations.js (see
 // lib/citations.ts, which wires that module's citation rule into the
 // markdown-it instance below); links to the web open in the browser.
+//
+// Each paragraph, heading and list item's words can be selected in part
+// (ReadingText.tsx: a UITextView on the iPhone, a selectable Text on
+// Android): the library draws every run of text with ReadingText
+// (`textcomponent`), and each group of runs, the paragraph's own line box,
+// is a selectable block (the `textgroup` rule). Tables, code, pictures and
+// drawn formulas are drawn as they were.
 import { useMemo, useState } from "react";
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
@@ -11,6 +18,7 @@ import MarkdownView from "@ronradtke/react-native-markdown-display";
 
 import { citeAwareParser, safeImageUrl } from "@/lib/citations";
 import { inlineMathToUnicode } from "@/lib/inlineMath";
+import { holdsView } from "@/lib/readingText";
 import { cellAlign, cellPlainText, cellRuns, estimateColumnWidths, tableRows, type CellRun, type MDNode } from "@/lib/markdownTable";
 import { colors } from "@/lib/theme";
 import type { Source } from "@/lib/types";
@@ -18,6 +26,7 @@ import { CodeBlock } from "./chat/CodeBlock";
 import { FadeIn } from "./chat/FadeIn";
 import { RichBlock } from "./chat/RichBlock";
 import { richKind } from "./chat/richHtml";
+import { ReadingText, useInReadingBlock } from "./ReadingText";
 
 /** "default": as it always was (Scribe's notes and saved encounters).
  * "chat": the chat's look — plain answer text, grey citation pills, light
@@ -53,6 +62,8 @@ export function Markdown({ children, sources, size = 16, onCite, onImage, varian
     <MarkdownView
       style={styles}
       markdownit={markdownit}
+      // Every run the library draws itself (plain text, bold, italics, inline code, line breaks).
+      textcomponent={ReadingText}
       onLinkPress={(url: string) => {
         if (/^https?:\/\//i.test(url)) Linking.openURL(url).catch(() => {});
         return false;
@@ -63,12 +74,20 @@ export function Markdown({ children, sources, size = 16, onCite, onImage, varian
         ...(streaming ? {
           body: (_node: any, children: any, _parent: any, st: any) => <View key="stream-body" style={st._VIEW_SAFE_body}>{children}</View>,
         } : {}),
+        // A paragraph's (or heading's, or list item's) words: one selectable
+        // block. One with display maths drawn in its line stays plain Text:
+        // on the iPhone the formula inside the text view could not be tapped
+        // or scrolled (lib/readingText.ts, holdsView). A picture is already
+        // a block of its own beside the words, drawn as before.
+        textgroup: (node: any, children: any, _parent: any, st: any) => (holdsView(node)
+          ? <Text key={node.key} style={st.textgroup}>{children}</Text>
+          : <ReadingText key={node.key} style={st.textgroup} selectable>{children}</ReadingText>),
         link: (node: any, children: any) => {
           const href = String(node.attributes?.href || "");
           return (
-            <Text key={node.key} style={styles.link} onPress={() => { if (/^https?:\/\//i.test(href)) Linking.openURL(href).catch(() => {}); }} accessibilityRole="link">
+            <ReadingText key={node.key} style={styles.link} onPress={() => { if (/^https?:\/\//i.test(href)) Linking.openURL(href).catch(() => {}); }} accessibilityRole="link">
               {children}
-            </Text>
+            </ReadingText>
           );
         },
         // citations.js's citationRule pushes one `assistant_cite` token per
@@ -82,9 +101,9 @@ export function Markdown({ children, sources, size = 16, onCite, onImage, varian
           const display = String(meta.display ?? "");
           if (chat) return <CitePill key={node.key} display={display} onPress={() => onCite?.(identity)} />;
           return (
-            <Text key={node.key} style={cite.chip} onPress={() => onCite?.(identity)} accessibilityRole="link" accessibilityLabel={`Source ${display}`}>
+            <ReadingText key={node.key} style={cite.chip} onPress={() => onCite?.(identity)} accessibilityRole="link" accessibilityLabel={`Source ${display}`}>
               {` ${display} `}
-            </Text>
+            </ReadingText>
           );
         },
         // Math (citations.js's assistant_math/assistant_math_block): no
@@ -95,13 +114,13 @@ export function Markdown({ children, sources, size = 16, onCite, onImage, varian
         // or the TeX as written in a code span; display math is drawn by KaTeX.
         assistant_math: (node: any) => {
           const raw = String(node.sourceMeta?.raw ?? node.content ?? "");
-          if (!chat) return <Text key={node.key}>{raw}</Text>;
+          if (!chat) return <ReadingText key={node.key}>{raw}</ReadingText>;
           const text = inlineMathToUnicode(String(node.content ?? ""));
-          return text ? <Text key={node.key}>{text}</Text> : <Text key={node.key} style={styles.code_inline}>{raw}</Text>;
+          return text ? <ReadingText key={node.key}>{text}</ReadingText> : <ReadingText key={node.key} style={styles.code_inline}>{raw}</ReadingText>;
         },
         assistant_math_block: (node: any) => {
           const raw = String(node.sourceMeta?.raw ?? node.content ?? "");
-          if (!chat) return <Text key={node.key}>{raw}</Text>;
+          if (!chat) return <ReadingText key={node.key}>{raw}</ReadingText>;
           return <RichBlock key={node.key} kind="math" source={String(node.content ?? "")} language="tex" />;
         },
         // citations.js's own image renderer override (installCitations):
@@ -112,7 +131,7 @@ export function Markdown({ children, sources, size = 16, onCite, onImage, varian
         // website never does.
         image: (node: any) => {
           const src = node.attributes?.src;
-          if (!safeImageUrl(src)) return <Text key={node.key}>{node.content || "Image"}</Text>;
+          if (!safeImageUrl(src)) return <ReadingText key={node.key}>{node.content || "Image"}</ReadingText>;
           // node.attributes.alt is markdown-it's own placeholder (always ''
           // — it's only ever filled in by the html renderer's default image
           // rule, which this app never calls); node.content is the raw alt
@@ -248,14 +267,25 @@ const cite = StyleSheet.create({
 
 /** A citation in the chat: a small grey pill, raised like a superscript.
  * A real pill (an inline view) on a phone; in the browser build a styled
- * run of text, since a view inside text breaks the line there. A tap opens
- * the Sources sheet at that source. */
+ * run of text, since a view inside text breaks the line there, and the same
+ * run inside a selectable paragraph on the iPhone, where a view in the line
+ * can't be tapped (ReadingText.tsx). A tap opens the Sources sheet at that
+ * source. */
 /* `inTable`: the pill inside a table cell. The cell's 14.5/20 line is too
  * short for the prose pill raised 3 above the baseline (iOS clipped its
  * top), so in a table the pill is 16 high, sits on the baseline, and the
  * cell's line is 22 (chatTable.cellText). */
 export function CitePill({ display, onPress, inTable }: { display: string; onPress: () => void; inTable?: boolean }) {
   const label = `Source ${display}`;
+  const inBlock = useInReadingBlock();
+  if (inBlock) {
+    // A run of the paragraph's own text; no-break spaces keep the number's fill around it.
+    return (
+      <ReadingText style={chatCite.run} onPress={onPress} accessibilityRole="link" accessibilityLabel={label}>
+        {`\u00a0${display}\u00a0`}
+      </ReadingText>
+    );
+  }
   if (Platform.OS === "web") {
     return (
       <Text style={chatCite.web} onPress={onPress} accessibilityRole="link" accessibilityLabel={label} maxFontSizeMultiplier={1.3}>
@@ -275,6 +305,7 @@ const chatCite = StyleSheet.create({
   pill: { minWidth: 18, minHeight: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: colors.fill, alignItems: "center", justifyContent: "center", marginLeft: 3, transform: [{ translateY: -3 }] },
   tablePill: { minHeight: 16, minWidth: 16, borderRadius: 8, transform: [] },
   text: { color: colors.secondary, fontSize: 11.5, fontWeight: "600", lineHeight: 14 },
+  run: { color: colors.secondary, backgroundColor: colors.fill, fontSize: 11.5, fontWeight: "600" },
   web: { color: colors.secondary, backgroundColor: colors.fill, fontSize: 11.5, fontWeight: "600", borderRadius: 9, paddingHorizontal: 4, marginLeft: 3, position: "relative", top: -3, lineHeight: 18 },
 });
 

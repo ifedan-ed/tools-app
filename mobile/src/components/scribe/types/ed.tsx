@@ -12,6 +12,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 
 import { Icon } from "@/components/Icon";
+import { ReadingText } from "@/components/ReadingText";
 import { Button, haptic, tap } from "@/components/ui";
 import { edOf } from "@/lib/scribe/details";
 import type { Draft } from "@/lib/scribe/drafts";
@@ -56,8 +57,8 @@ function Stages({ ctx, locked }: { ctx: SectionCtx; locked?: boolean }) {
               <Text style={st.dontMissTitle}>Don&apos;t miss — Stage {i + 1}</Text>
               {s.dontMiss.map((p, j) => (
                 <View key={j}>
-                  <Text style={st.point}>• {p.point}</Text>
-                  {p.why ? <Text style={st.why}>{p.why}</Text> : null}
+                  <ReadingText selectable style={st.point}>• {p.point}</ReadingText>
+                  {p.why ? <ReadingText selectable style={st.why}>{p.why}</ReadingText> : null}
                 </View>
               ))}
             </View>
@@ -88,9 +89,9 @@ function Mdm({ ctx }: { ctx: SectionCtx }) {
         <Text style={[sc.title, { flex: 1 }]}>Medical Decision Making (2023 E/M)</Text>
         <Text style={st.level}>{m.suggestedLevel}</Text>
       </View>
-      <Text style={st.mdmLine}><Text style={st.bold}>Problems Addressed</Text> ({m.problemsAddressed}) — {m.problemsNarrative}</Text>
-      <Text style={st.mdmLine}><Text style={st.bold}>Data Reviewed</Text> ({m.dataReviewed}) — {m.dataNarrative}</Text>
-      <Text style={st.mdmLine}><Text style={st.bold}>Risk</Text> ({m.risk}) — {m.riskNarrative}</Text>
+      <ReadingText selectable style={st.mdmLine}><ReadingText style={st.bold}>Problems Addressed</ReadingText> ({m.problemsAddressed}) — {m.problemsNarrative}</ReadingText>
+      <ReadingText selectable style={st.mdmLine}><ReadingText style={st.bold}>Data Reviewed</ReadingText> ({m.dataReviewed}) — {m.dataNarrative}</ReadingText>
+      <ReadingText selectable style={st.mdmLine}><ReadingText style={st.bold}>Risk</ReadingText> ({m.risk}) — {m.riskNarrative}</ReadingText>
       <Text style={sc.meta}>{m.levelRationale}</Text>
       <View style={sc.wrap}>
         <Button small kind="primary" icon="copy" label="Copy" onPress={async () => { await Clipboard.setStringAsync(text); ctx.toast("Copied"); }} />

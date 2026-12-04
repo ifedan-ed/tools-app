@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Header } from "@/components/Header";
+import { ReadingText } from "@/components/ReadingText";
 import { Chip } from "@/components/ui";
 import vitals from "@/reference/vitals.json";
 import { colors, gutter } from "@/lib/theme";
@@ -38,10 +39,10 @@ export default function Vitals() {
         </View>
         {g.notes?.length ? (
           <View style={st.card}>
-            {g.notes.map((n, i) => <Text key={i} style={st.note}>•  {n}</Text>)}
+            {g.notes.map((n, i) => <ReadingText key={i} selectable style={st.note}>•  {n}</ReadingText>)}
           </View>
         ) : null}
-        <Text style={st.src}>{vitals.source}</Text>
+        <ReadingText selectable style={st.src}>{vitals.source}</ReadingText>
       </ScrollView>
     </SafeAreaView>
   );

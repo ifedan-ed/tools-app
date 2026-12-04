@@ -1,11 +1,14 @@
 // Pieces the calculator screens share: a number field with its unit, a row of
 // choices, the coloured result header, label/value rows and a source line.
+// A result's words (the verdict, each value, the source) can be selected in
+// part and copied (ReadingText); labels, fields and choices can't.
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Header } from "@/components/Header";
 import { KeyboardScroll } from "@/components/KeyboardRoom";
+import { ReadingText } from "@/components/ReadingText";
 import { tap } from "@/components/ui";
 import { colors, gutter } from "@/lib/theme";
 
@@ -82,8 +85,8 @@ export function Panel({ children, title }: { children: ReactNode; title?: string
 export function Verdict({ text, sub, color, bg }: { text: string; sub?: string; color: string; bg: string }) {
   return (
     <View style={[st.verdict, { backgroundColor: bg, borderColor: color }]} accessibilityRole="summary">
-      <Text style={[st.verdictText, { color }]}>{text}</Text>
-      {sub ? <Text style={st.verdictSub}>{sub}</Text> : null}
+      <ReadingText selectable style={[st.verdictText, { color }]}>{text}</ReadingText>
+      {sub ? <ReadingText selectable style={st.verdictSub}>{sub}</ReadingText> : null}
     </View>
   );
 }
@@ -93,15 +96,15 @@ export function Row({ k, v, sub, strong, color }: { k: string; v: string; sub?: 
     <View style={st.row}>
       <Text style={st.k}>{k}</Text>
       <View style={{ alignItems: "flex-end", flexShrink: 1 }}>
-        <Text style={[st.v, strong && st.vStrong, color ? { color } : null]}>{v}</Text>
-        {sub ? <Text style={st.sub}>{sub}</Text> : null}
+        <ReadingText selectable style={[st.v, strong && st.vStrong, color ? { color } : null]}>{v}</ReadingText>
+        {sub ? <ReadingText selectable style={st.sub}>{sub}</ReadingText> : null}
       </View>
     </View>
   );
 }
 
 export function Source({ text }: { text: string }) {
-  return <Text style={st.source}>{text}</Text>;
+  return <ReadingText selectable style={st.source}>{text}</ReadingText>;
 }
 
 export const calcStyles = StyleSheet.create({

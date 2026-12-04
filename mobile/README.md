@@ -28,8 +28,32 @@ image, image Share, typing speed and one recording at a time, and an answer
 streamed a few characters at a time from a local server (`e2e/stream.spec.js`:
 no raw markdown in any frame, the end the same words as the answer kept;
 `SHOTS_DIR=…` keeps a screenshot of its steps).
+`e2e/selection.spec.js` drags across an answer, the exam guide and a BMI
+result to select part of a paragraph, and checks an answer's Copy.
 `e2e/approve-signin.spec.js` is the one that runs against a real tools-go
 instead (`QR_SITE`, `QR_APP_TOKEN`; skipped without them).
+
+## Selecting and copying text
+
+Reading text can be selected in part with the phone's own long press and
+handles: an answer's paragraphs, headings and list items, the take home, the
+Sources sheet's passages, the tools' reference text (exam guide, milestones,
+schedules, vital signs, equipment, resus drugs) and the calculators' results,
+and the Scribe's Don't miss and checks. Labels, buttons, fields and list rows
+are not selectable. Each paragraph is selected on its own; tables, code,
+pictures and drawn formulas are drawn as before.
+
+`src/components/ReadingText.tsx` does it: on the iPhone a selectable
+paragraph is a UITextView (`@bsky.app/react-native-uitextview`, a native
+module, so the iPhone needs a new build for it), on Android and in the
+browser build React Native's selectable Text. A citation inside a paragraph
+on the iPhone is drawn as a run of text rather than a pill, so it can still be
+tapped.
+
+An answer's Copy (and the take home's) gives the words without Markdown
+marks: citations as the numbers the chips show and the cited sources listed
+at the end (`src/lib/answerPlain.ts`). The website's Copy still gives the raw
+Markdown.
 
 ## Builds and over-the-air updates
 

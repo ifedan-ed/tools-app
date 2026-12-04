@@ -7,6 +7,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Header } from "@/components/Header";
 import { KeyboardScroll } from "@/components/KeyboardRoom";
+import { ReadingText } from "@/components/ReadingText";
 import { Chip } from "@/components/ui";
 import { calc } from "@/lib/calc";
 import { colors, gutter } from "@/lib/theme";
@@ -33,7 +34,7 @@ function Card({ title, children, note }: { title: string; children: ReactNode; n
     <View style={st.card}>
       <Text style={st.cardTitle}>{title}</Text>
       {children}
-      {note ? <Text style={st.note}>{note}</Text> : null}
+      {note ? <ReadingText selectable style={st.note}>{note}</ReadingText> : null}
     </View>
   );
 }
@@ -42,7 +43,7 @@ function Row({ k, v, strong }: { k: string; v: string; strong?: boolean }) {
   return (
     <View style={st.row}>
       <Text style={st.k}>{k}</Text>
-      <Text style={[st.v, strong && { color: colors.primary, fontSize: 17 }]}>{v}</Text>
+      <ReadingText selectable style={[st.v, strong && { color: colors.primary, fontSize: 17 }]}>{v}</ReadingText>
     </View>
   );
 }

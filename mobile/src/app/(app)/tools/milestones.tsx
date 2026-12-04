@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Header } from "@/components/Header";
+import { ReadingText } from "@/components/ReadingText";
 import { Chip } from "@/components/ui";
 import BUILT_IN from "@/reference/milestones.json";
 import { api } from "@/lib/api";
@@ -41,10 +42,10 @@ export default function Milestones() {
         {Object.entries(data[age] || {}).map(([domain, items]) => (
           <View key={domain} style={st.card}>
             <Text style={st.title}>{domain}</Text>
-            {items.map((t, i) => <Text key={i} style={st.item}>•  {t}</Text>)}
+            {items.map((t, i) => <ReadingText key={i} selectable style={st.item}>•  {t}</ReadingText>)}
           </View>
         ))}
-        {!fromServer ? <Text style={st.src}>AAP Bright Futures; Nelson Textbook of Pediatrics.</Text> : null}
+        {!fromServer ? <ReadingText selectable style={st.src}>AAP Bright Futures; Nelson Textbook of Pediatrics.</ReadingText> : null}
       </ScrollView>
     </SafeAreaView>
   );

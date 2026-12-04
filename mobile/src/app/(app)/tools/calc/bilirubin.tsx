@@ -5,6 +5,7 @@ import { Pressable, Text, View } from "react-native";
 
 import { CalcScreen, Choice, Field, Hint, Panel, Row, Source, Verdict, calcStyles, num } from "@/components/calc";
 import { Icon } from "@/components/Icon";
+import { ReadingText } from "@/components/ReadingText";
 import { Segmented, tap } from "@/components/ui";
 import { Chart } from "@/components/Chart";
 import { aapBilirubin, bhutaniZone } from "@/lib/calcs";
@@ -58,7 +59,7 @@ function Aap() {
           <Icon name={showRisks ? "down" : "right"} size={16} color={colors.primary} />
           <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 14 }}>Risk factors</Text>
         </Pressable>
-        {showRisks ? <View style={{ gap: 4 }}>{RISK_FACTORS.map((f) => <Text key={f} style={{ color: colors.text, fontSize: 14, lineHeight: 19 }}>•  {f}</Text>)}</View> : null}
+        {showRisks ? <View style={{ gap: 4 }}>{RISK_FACTORS.map((f) => <ReadingText key={f} selectable style={{ color: colors.text, fontSize: 14, lineHeight: 19 }}>•  {f}</ReadingText>)}</View> : null}
       </Panel>
       {ga && h != null && b != null && !r ? <Hint text="The AAP 2022 thresholds cover 0 to 336 hours of age." /> : null}
       {r && cl && b != null && h != null ? (

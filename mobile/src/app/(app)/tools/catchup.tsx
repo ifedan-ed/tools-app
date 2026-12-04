@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
+import { ReadingText } from "@/components/ReadingText";
 import { tap } from "@/components/ui";
 import { CATCH_UP, doseLabel } from "@/lib/schedule";
 import { colors, gutter } from "@/lib/theme";
@@ -23,7 +24,7 @@ export default function CatchUp() {
               <Pressable onPress={() => { tap(); setOpen(isOpen ? null : v.key); }} style={st.head} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={st.name}>{v.name}</Text>
-                  {v.minimumAgeForDose1 ? <Text style={st.min}>Minimum age for dose 1: {v.minimumAgeForDose1}</Text> : null}
+                  {v.minimumAgeForDose1 ? <ReadingText selectable style={st.min}>Minimum age for dose 1: {v.minimumAgeForDose1}</ReadingText> : null}
                 </View>
                 <Icon name={isOpen ? "down" : "right"} size={18} color={colors.subtle} />
               </Pressable>
@@ -36,16 +37,16 @@ export default function CatchUp() {
                       <Text style={st.doseTitle}>{doseLabel(s.dose)}</Text>
                       <Row k="Minimum age" v={s.minimumAge || "—"} />
                       <Row k="Minimum interval" v={s.minimumIntervalToPrev || "—"} />
-                      {s.notes ? <Text style={st.note}>{s.notes}</Text> : null}
+                      {s.notes ? <ReadingText selectable style={st.note}>{s.notes}</ReadingText> : null}
                     </View>
                   ))}
-                  {v.notes.map((n, i) => <Text key={i} style={st.bullet}>•  {n}</Text>)}
+                  {v.notes.map((n, i) => <ReadingText key={i} selectable style={st.bullet}>•  {n}</ReadingText>)}
                 </View>
               ) : null}
             </View>
           );
         })}
-        <Text style={st.src}>CDC 2025 catch-up schedule</Text>
+        <ReadingText selectable style={st.src}>CDC 2025 catch-up schedule</ReadingText>
       </ScrollView>
     </SafeAreaView>
   );

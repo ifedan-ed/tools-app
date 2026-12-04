@@ -14,6 +14,7 @@ import { isPubMedSource, paperCitation, paperUrl, sourceBadges, sourceMeta } fro
 import { colors } from "@/lib/theme";
 import type { Source } from "@/lib/types";
 import { Icon } from "./Icon";
+import { ReadingText } from "./ReadingText";
 
 /** The most of a passage Show all shows: 10,000 characters. */
 export const EXCERPT_MAX = 10_000;
@@ -77,7 +78,7 @@ export function SourcesSheet({ sources, focus, onClose, question, isAdmin = fals
                       {badges.map((b) => <Text key={b} style={[st.badge, focused && { backgroundColor: colors.card }]}>{b}</Text>)}
                     </View>
                   ) : null}
-                  {excerpt ? <Text style={st.excerpt} numberOfLines={full ? undefined : 6}>{excerpt}</Text> : null}
+                  {excerpt ? <ReadingText selectable style={st.excerpt} numberOfLines={full ? undefined : 6}>{excerpt}</ReadingText> : null}
                   {excerpt && !full && excerpt.length > 280 ? (
                     <Pressable onPress={() => setOpen((o) => ({ ...o, [identity]: true }))} hitSlop={8} style={st.more} accessibilityRole="button" accessibilityLabel="Show all">
                       <Text style={st.moreText}>Show all</Text>
@@ -99,14 +100,14 @@ export function SourcesSheet({ sources, focus, onClose, question, isAdmin = fals
 function Paper({ source }: { source: Source }) {
   const url = paperUrl(source);
   return (
-    <Text style={st.paper} testID="source-paper">
+    <ReadingText selectable style={st.paper} testID="source-paper">
       {paperCitation(source)}
       {source.pmid ? " PMID: " : null}
       {source.pmid ? (
-        <Text style={url ? st.pmid : undefined} accessibilityRole={url ? "link" : undefined}
-          onPress={url ? () => { Linking.openURL(url).catch(() => {}); } : undefined}>{source.pmid}</Text>
+        <ReadingText style={url ? st.pmid : undefined} accessibilityRole={url ? "link" : undefined}
+          onPress={url ? () => { Linking.openURL(url).catch(() => {}); } : undefined}>{source.pmid}</ReadingText>
       ) : null}
-    </Text>
+    </ReadingText>
   );
 }
 

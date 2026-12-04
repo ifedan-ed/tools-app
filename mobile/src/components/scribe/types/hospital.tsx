@@ -10,6 +10,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { Icon } from "@/components/Icon";
 import { DateField } from "@/components/notekit/Fields";
+import { ReadingText } from "@/components/ReadingText";
 import { Picker } from "@/components/Sheet";
 import { Button, tap } from "@/components/ui";
 import { FORMATS, NOTE_TYPES, SETTINGS } from "@/lib/notekit/hospitalCourse";
@@ -131,7 +132,7 @@ export const hospitalSection: TypeSection = {
     return missing ? (
       <View style={st.missing}>
         <Text style={st.missingTitle}>What&apos;s missing</Text>
-        <Text style={st.missingText}>{missing}</Text>
+        <ReadingText selectable style={st.missingText}>{missing}</ReadingText>
       </View>
     ) : null;
   },
