@@ -6,11 +6,12 @@
 // markdown-it instance below); links to the web open in the browser.
 //
 // Each paragraph, heading and list item's words can be selected in part
-// (ReadingText.tsx: a UITextView on the iPhone, a selectable Text on
-// Android): the library draws every run of text with ReadingText
-// (`textcomponent`), and each group of runs, the paragraph's own line box,
-// is a selectable block (the `textgroup` rule). Tables, code, pictures and
-// drawn formulas are drawn as they were.
+// (ReadingText.tsx: the app's own native text view on the phones): the
+// library draws every run of text with ReadingText (`textcomponent`), and
+// each group of runs, the paragraph's own line box, is a selectable block
+// (the `textgroup` rule), its links and citation numbers runs of it, which
+// VoiceOver and TalkBack find as links. Tables, code, pictures and drawn
+// formulas are drawn as they were.
 import { useMemo, useState } from "react";
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
@@ -18,7 +19,7 @@ import MarkdownView from "@ronradtke/react-native-markdown-display";
 
 import { citeAwareParser, safeImageUrl } from "@/lib/citations";
 import { inlineMathToUnicode } from "@/lib/inlineMath";
-import { holdsView, inheritedTextStyle } from "@/lib/readingText";
+import { holdsView, inHeading, inheritedTextStyle } from "@/lib/readingText";
 import { cellAlign, cellPlainText, cellRuns, estimateColumnWidths, tableRows, type CellRun, type MDNode } from "@/lib/markdownTable";
 import { colors } from "@/lib/theme";
 import type { Source } from "@/lib/types";
@@ -26,7 +27,7 @@ import { CodeBlock } from "./chat/CodeBlock";
 import { FadeIn } from "./chat/FadeIn";
 import { RichBlock } from "./chat/RichBlock";
 import { richKind } from "./chat/richHtml";
-import { ReadingText, useInReadingBlock } from "./ReadingText";
+import { ReadingText } from "./ReadingText";
 
 /** "default": as it always was (Scribe's notes and saved encounters).
  * "chat": the chat's look — plain answer text, grey citation pills, light
@@ -75,20 +76,26 @@ export function Markdown({ children, sources, size = 16, onCite, onImage, varian
           body: (_node: any, children: any, _parent: any, st: any) => <View key="stream-body" style={st._VIEW_SAFE_body}>{children}</View>,
         } : {}),
         // A paragraph's (or heading's, or list item's) words: one selectable
-        // block. One with display maths drawn in its line stays plain Text:
-        // on the iPhone the formula inside the text view could not be tapped
-        // or scrolled (lib/readingText.ts, holdsView). A picture is already
-        // a block of its own beside the words, drawn as before.
+        // block. It takes its words' width (ReadingText's fit, the default):
+        // the library lays a paragraph's parts out in a wrapping row, where a
+        // view with no width of its own would be nothing (the first walk on
+        // the iPhone drew an answer as blank space). One with display maths drawn in its
+        // line stays plain Text: a text view's runs are words, never views
+        // (lib/readingText.ts, holdsView). A picture is already a block of
+        // its own beside the words, drawn as before.
         // The block carries the text style its words inherit (the body's,
         // a heading's): the library draws a line break with no inherited
-        // style, and on the iPhone a run with no size of its own takes its
-        // block's, which would otherwise be none, so size 0, invisible
+        // style, so a run with no size of its own takes its block's
         // (lib/readingText.ts, inheritedTextStyle).
+        // A heading's words have the header role (lib/readingText.ts,
+        // inHeading): React Native Text's, or on a phone the text view's own
+        // heading trait (the library's heading View has no role at all).
         textgroup: (node: any, children: any, parent: any, st: any) => {
           const style = [inheritedTextStyle(parent, st), st.textgroup];
+          const role = inHeading(parent) ? "header" : undefined;
           return holdsView(node)
-            ? <Text key={node.key} style={style}>{children}</Text>
-            : <ReadingText key={node.key} style={style} selectable>{children}</ReadingText>;
+            ? <Text key={node.key} style={style} accessibilityRole={role}>{children}</Text>
+            : <ReadingText key={node.key} style={style} selectable accessibilityRole={role}>{children}</ReadingText>;
         },
         link: (node: any, children: any) => {
           const href = String(node.attributes?.href || "");
@@ -103,11 +110,20 @@ export function Markdown({ children, sources, size = 16, onCite, onImage, varian
         // reads: `source` (the identity a tap must resolve) and `display`
         // (the number first-appearance numbering gave it) — see
         // lib/citations.ts and lib/markdownTable.ts's same case.
-        assistant_cite: (node: any) => {
+        assistant_cite: (node: any, _children: any, parent: any) => {
           const meta = node.sourceMeta || {};
           const identity = String(meta.source ?? "");
           const display = String(meta.display ?? "");
-          if (chat) return <CitePill key={node.key} display={display} onPress={() => onCite?.(identity)} />;
+          if (chat) {
+            // In a selectable paragraph on a phone the number is a run of the
+            // paragraph's own text (a view can't sit among a text view's
+            // runs); elsewhere (the browser, a paragraph holding a drawn
+            // formula) the pill.
+            const group = (parent as any[]).find((p) => p?.type === "textgroup");
+            const inBlock = Platform.OS !== "web" && !!group && !holdsView(group);
+            return inBlock ? citeRun(node.key, display, () => onCite?.(identity))
+              : <CitePill key={node.key} display={display} onPress={() => onCite?.(identity)} />;
+          }
           return (
             <ReadingText key={node.key} style={cite.chip} onPress={() => onCite?.(identity)} accessibilityRole="link" accessibilityLabel={`Source ${display}`}>
               {` ${display} `}
@@ -273,27 +289,29 @@ const cite = StyleSheet.create({
   chip: { color: colors.primary, backgroundColor: colors.primarySoft, fontSize: 12.5, fontWeight: "700", borderRadius: 6 },
 });
 
-/** A citation in the chat: a small grey pill, raised like a superscript.
- * A real pill (an inline view) on a phone; in the browser build a styled
- * run of text, since a view inside text breaks the line there, and the same
- * run inside a selectable paragraph on the iPhone, where a view in the line
- * can't be tapped (ReadingText.tsx). A tap opens the Sources sheet at that
- * source. */
+/** A citation in a selectable paragraph on a phone: a run of the
+ * paragraph's own text, its words "Source 3" to a screen reader as a link.
+ * Returned as the ReadingText element itself, not a component of its own:
+ * the paragraph reads its children as runs (ReadingText.tsx, runsOf).
+ * No-break spaces keep the number's grey fill round it. */
+function citeRun(key: string, display: string, onPress: () => void) {
+  return (
+    <ReadingText key={key} style={chatCite.run} onPress={onPress} accessibilityRole="link" accessibilityLabel={`Source ${display}`}>
+      {`\u00a0${display}\u00a0`}
+    </ReadingText>
+  );
+}
+
+/** A citation in the chat elsewhere: a small grey pill, raised like a
+ * superscript. A real pill (an inline view) on a phone; in the browser
+ * build a styled run of text, since a view inside text breaks the line
+ * there. A tap opens the Sources sheet at that source. */
 /* `inTable`: the pill inside a table cell. The cell's 14.5/20 line is too
  * short for the prose pill raised 3 above the baseline (iOS clipped its
  * top), so in a table the pill is 16 high, sits on the baseline, and the
  * cell's line is 22 (chatTable.cellText). */
 export function CitePill({ display, onPress, inTable }: { display: string; onPress: () => void; inTable?: boolean }) {
   const label = `Source ${display}`;
-  const inBlock = useInReadingBlock();
-  if (inBlock) {
-    // A run of the paragraph's own text; no-break spaces keep the number's fill around it.
-    return (
-      <ReadingText style={chatCite.run} onPress={onPress} accessibilityRole="link" accessibilityLabel={label}>
-        {`\u00a0${display}\u00a0`}
-      </ReadingText>
-    );
-  }
   if (Platform.OS === "web") {
     return (
       <Text style={chatCite.web} onPress={onPress} accessibilityRole="link" accessibilityLabel={label} maxFontSizeMultiplier={1.3}>

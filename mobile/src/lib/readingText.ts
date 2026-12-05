@@ -1,35 +1,28 @@
-// Where a piece of reading text is drawn (components/ReadingText.tsx), kept
-// apart from React Native so the rule can be tested on its own.
+// Where a piece of reading text is drawn (components/ReadingText.tsx), and
+// the style rules its block follows, kept apart from React Native so they
+// can be tested on their own.
 //
-// On the iPhone a selectable paragraph is one UITextView (the "block"), and
-// every styled run inside it (bold, a link, a citation) must be one of that
-// view's own runs (a "run"); anything else is React Native's ordinary Text
-// ("plain"). Android and the browser build always draw plain Text, which
-// already selects part of a paragraph there. So does the iPhone while
-// VoiceOver is on: the text view has no accessibility of its own, so inside
-// it a link or a citation would read as plain words, with no "link", no
-// "Source 2" and no way to activate it. React Native's Text keeps all three.
+// On the phones a selectable paragraph is one native text view (the
+// "block", modules/rich-text); everything else is React Native's ordinary
+// Text ("plain"), as is all text in the browser build, which the browser
+// selects itself.
 
-export type ReadingRole = "block" | "run" | "plain";
+export type ReadingRole = "block" | "plain";
 
-/** How a ReadingText draws on `os`: inside a block it is a run; outside, a selectable one opens a block on the iPhone, unless a screen reader is on. */
-export function readingRole(os: string, insideBlock: boolean, selectable: boolean | undefined, screenReader = false): ReadingRole {
-  if (os !== "ios" || screenReader) return "plain";
-  if (insideBlock) return "run";
-  return selectable === true ? "block" : "plain";
+/** How a ReadingText draws on `os`: a selectable one is a block on the phones. */
+export function readingRole(os: string, selectable: boolean | undefined): ReadingRole {
+  return (os === "ios" || os === "android") && selectable === true ? "block" : "plain";
 }
 
 // ── Every run's size and colour ─────────────────────────────────────────
-// A run in the iPhone's text view takes its block's style, then its own
-// (the library's flattenStyles). Whatever neither gives is the native
-// component's default, and its defaults are not React Native's: font size 0
-// (the text is there but invisible), no colour, line height 0. So the block
-// must carry a whole text style for its runs to fall back on.
+// A run takes its block's style, then its own. The native view refuses a
+// paragraph with no font size (the Bluesky view it replaced drew such a run
+// at size 0, invisibly), so the block always carries a size and a colour.
 
 /** A style as React Native takes it: one object, or a nested list of them with gaps. */
-type StyleLike = Record<string, unknown> | false | null | undefined | readonly StyleLike[];
+export type StyleLike = Record<string, unknown> | false | null | undefined | readonly StyleLike[];
 
-/** The style properties a run of the iPhone's text view draws with (the native run's own props). */
+/** The style properties a paragraph's words take from the blocks around them. */
 export const RUN_TEXT_PROPS = [
   "color", "fontFamily", "fontSize", "fontStyle", "fontWeight", "letterSpacing", "lineHeight",
   "textAlign", "textDecorationColor", "textDecorationLine", "textDecorationStyle",
@@ -40,6 +33,29 @@ export function flatStyle(style: StyleLike): Record<string, unknown> {
   if (!style) return {};
   if (Array.isArray(style)) return Object.assign({}, ...style.map((s) => flatStyle(s)));
   return { ...(style as Record<string, unknown>) };
+}
+
+/** The keys that style the words themselves; every other key (flex,
+ * margins, padding, a background, sizes) lays out the block's box. */
+const WORD_KEYS = new Set([
+  ...RUN_TEXT_PROPS, "fontVariant", "textShadowColor", "textShadowOffset", "textShadowRadius", "textTransform",
+  "writingDirection", "includeFontPadding", "verticalAlign", "textAlignVertical", "userSelect",
+]);
+
+/** A flat style as the words' part and the box's part (undefined when the
+ * style has nothing for the box, the usual case). A block's words go to the
+ * text view as its paragraph style; its margins, padding and flex to the
+ * view's box. */
+export function splitStyle(style: Record<string, unknown>): { text: Record<string, unknown>; box: Record<string, unknown> | undefined } {
+  const text: Record<string, unknown> = {};
+  const box: Record<string, unknown> = {};
+  let boxed = false;
+  for (const [k, v] of Object.entries(style)) {
+    if (v === undefined) continue;
+    if (WORD_KEYS.has(k)) text[k] = v;
+    else { box[k] = v; boxed = true; }
+  }
+  return { text, box: boxed ? box : undefined };
 }
 
 /** React Native Text's own defaults, which a block falls back on as an ordinary Text would (no text drawn at size 0). */
@@ -77,6 +93,13 @@ export function inheritedTextStyle(parents: readonly StyledNode[], styles: Recor
   return out;
 }
 
+/** Whether a paragraph's group of runs sits in a heading (the markdown
+ * library's heading1 to heading6 among its parents): its block then has the
+ * header role, a heading to VoiceOver and TalkBack. */
+export function inHeading(parents: readonly StyledNode[]): boolean {
+  return parents.some((p) => /^heading[1-6]$/.test(p?.type || ""));
+}
+
 /** A Markdown node drawn as a view in the line: display maths written inside a paragraph, drawn by KaTeX. */
 const VIEW_IN_LINE = "assistant_math_block";
 
@@ -85,8 +108,8 @@ type Node = { type?: string; children?: Node[] };
 /**
  * Whether a paragraph's group of runs (the markdown library's `textgroup`
  * node) holds a view in its line, at any depth. Such a paragraph stays
- * ordinary Text (components/Markdown.tsx): inside a UITextView the drawn
- * formula could not be tapped or scrolled. A picture is never in a group:
+ * ordinary Text (components/Markdown.tsx): a text view's runs are words,
+ * never views. A picture is never in a group:
  * the library lifts it out as a block of its own, so its paragraph's words
  * stay selectable and the picture tappable.
  */

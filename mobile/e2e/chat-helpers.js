@@ -65,6 +65,18 @@ exports.chatServer = (api, chats = exports.CHATS) => {
   return list;
 };
 
+/** The server's Export PDF (POST /clinical-assistant/export/pdf, typeset by
+ * tools-go): a small PDF under `name`, as its Content-Disposition names it.
+ * Returns what the app sent, so a test can check the request body. */
+exports.pdfServer = (api, name = 'clinical-assistant.pdf') => {
+  api.on('/clinical-assistant/export/pdf', { __raw: {
+    status: 200, contentType: 'application/pdf',
+    headers: { 'Content-Disposition': `attachment; filename="${name}"` },
+    body: '%PDF-1.4\n%%EOF\n',
+  } }, 'POST');
+  return () => api.calls('/clinical-assistant/export/pdf').filter((c) => c.method === 'POST');
+};
+
 /** A saved chat, opened by id. */
 exports.savedChat = (api, id, title, messages, extra = {}) =>
   api.on(`/clinical-assistant/chats/${id}`, { success: true, chat: { id, title, payload: { version: 2, messages, ...extra } } }, 'GET');

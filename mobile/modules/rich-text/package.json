@@ -1,0 +1,7 @@
+{
+  "name": "rich-text",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A paragraph of rich text with inline pictures (formulas), selectable and copyable as text, accessible to VoiceOver and TalkBack: an Expo module (Swift, Kotlin).",
+  "main": "index.ts"
+}

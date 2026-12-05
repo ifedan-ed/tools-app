@@ -1,6 +1,7 @@
 // Selectable reading text (the owner, 2026-12-04: he "can't copy well" in the
-// apps). components/ReadingText.tsx draws a selectable paragraph as a
-// UITextView on the iPhone and as React Native's Text elsewhere; these pin
+// apps). components/ReadingText.tsx draws a selectable paragraph with the
+// app's own native text view on the phones (modules/rich-text) and as React
+// Native's Text in the browser build; these pin
 // (1) where each piece draws (lib/readingText.ts's readingRole), (2) which
 // answer paragraphs stay plain Text because a picture or a drawn formula sits
 // in their line (holdsView, run on the AST the markdown library really
@@ -16,30 +17,29 @@ const path = require('path');
 const parser = require('@ronradtke/react-native-markdown-display/dist/lib/view/parser.js').default;
 const { citeAwareParser } = require('../src/lib/citations.ts');
 const ts = require('typescript');
-const { readingRole, holdsView, blockStyle, inheritedTextStyle, flatStyle } = require('../src/lib/readingText.ts');
+const { readingRole, holdsView, blockStyle, inheritedTextStyle, inHeading, flatStyle, splitStyle } = require('../src/lib/readingText.ts');
 
 const SRC = path.join(__dirname, '..', 'src');
 const read = (file) => fs.readFileSync(path.join(SRC, file), 'utf8');
 
 describe('readingRole: where a piece of reading text draws', () => {
-  test('on the iPhone a selectable piece opens a block, and anything inside a block is one of its runs', () => {
-    assert.equal(readingRole('ios', false, true), 'block');
-    assert.equal(readingRole('ios', true, true), 'run');
-    assert.equal(readingRole('ios', true, undefined), 'run');
+  test('on the phones a selectable piece is a block (the native text view)', () => {
+    assert.equal(readingRole('ios', true), 'block');
+    assert.equal(readingRole('android', true), 'block');
   });
-  test('on the iPhone an unselectable piece outside a block is ordinary Text', () => {
-    assert.equal(readingRole('ios', false, undefined), 'plain');
-    assert.equal(readingRole('ios', false, false), 'plain');
-  });
-  test('with a screen reader on, the iPhone draws ordinary Text too (links and citations keep their roles)', () => {
-    assert.equal(readingRole('ios', false, true, true), 'plain');
-    assert.equal(readingRole('ios', true, undefined, true), 'plain');
-  });
-  test('Android and the browser build always draw ordinary Text (it selects in part there)', () => {
-    for (const os of ['android', 'web']) {
-      assert.equal(readingRole(os, false, true), 'plain');
-      assert.equal(readingRole(os, true, true), 'plain');
+  test('an unselectable piece, and everything in the browser build, is ordinary Text', () => {
+    for (const os of ['ios', 'android']) {
+      assert.equal(readingRole(os, undefined), 'plain');
+      assert.equal(readingRole(os, false), 'plain');
     }
+    assert.equal(readingRole('web', true), 'plain');
+  });
+});
+
+describe('splitStyle: the words of a block, and its box', () => {
+  test('text keys to the paragraph, layout keys to the box, nothing for the box when there is none', () => {
+    assert.deepEqual(splitStyle({ fontSize: 15, color: 'red', marginTop: 4, flex: 1 }), { text: { fontSize: 15, color: 'red' }, box: { marginTop: 4, flex: 1 } });
+    assert.deepEqual(splitStyle({ fontSize: 15 }), { text: { fontSize: 15 }, box: undefined });
   });
 });
 
@@ -59,6 +59,12 @@ describe('every run\'s size and colour (the native run\'s own default size is 0)
     assert.deepEqual(inheritedTextStyle([{ type: 'heading2' }, { type: 'body' }], styles), { color: '#222', fontSize: 18, lineHeight: 24, fontWeight: '600' });
     assert.deepEqual(inheritedTextStyle([{ type: 'paragraph' }, { type: 'blockquote' }, { type: 'body' }], styles), { color: '#222', fontSize: 16, lineHeight: 26 });
     assert.deepEqual(flatStyle(null), {});
+  });
+  test('inHeading: a paragraph is in a heading when heading1 to heading6 is among its parents', () => {
+    assert.equal(inHeading([{ type: 'heading2' }, { type: 'body' }]), true);
+    assert.equal(inHeading([{ type: 'heading6' }]), true);
+    assert.equal(inHeading([{ type: 'paragraph' }, { type: 'blockquote' }, { type: 'body' }]), false);
+    assert.equal(inHeading([{}]), false);
   });
 });
 
@@ -120,11 +126,11 @@ describe('the reading screens draw their reading text selectable', () => {
   test('an answer\'s paragraphs: every run drawn with ReadingText, each group of runs a selectable block', () => {
     const md = read('components/Markdown.tsx');
     assert.ok(md.includes('textcomponent={ReadingText}'));
-    assert.ok(md.includes('<ReadingText key={node.key} style={style} selectable>{children}</ReadingText>'));
+    assert.ok(md.includes('<ReadingText key={node.key} style={style} selectable accessibilityRole={role}>{children}</ReadingText>'));
     // The block carries the text style its words inherit, so no run is left with no size (tests/reading-text-render.test.cjs).
     assert.ok(md.includes('const style = [inheritedTextStyle(parent, st), st.textgroup];'));
-    // A citation inside a block on the iPhone is a run of words, never a view it couldn't tap.
-    assert.ok(md.includes('const inBlock = useInReadingBlock();'));
+    // A citation inside a block is a run of words, never a view among the text view's runs.
+    assert.ok(md.includes('return inBlock ? citeRun(node.key, display, () => onCite?.(identity))'));
   });
 });
 

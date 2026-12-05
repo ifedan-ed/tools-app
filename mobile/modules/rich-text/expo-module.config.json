@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["RichTextModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.richtext.RichTextModule"]
+  }
+}

@@ -1,0 +1,20 @@
+// The rich text module (modules/rich-text) on Android: a paragraph of rich
+// text with pictures (formulas) in its lines, in a selectable TextView.
+// Linked by Expo's autolinking from the app's modules/ folder.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.richtext'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.richtext"
+  defaultConfig {
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+// No dependencies beyond Expo's and Android's own.

@@ -5,13 +5,16 @@
 //
 // What is real: the app's components (through ts-hook.cjs), the markdown
 // library's renderer (its dist is JSX, compiled here as it loads), and the
-// iPhone text view's own JavaScript (@bsky.app/react-native-uitextview: the
-// part that decides which run gets which style). Only the native views are
-// stand-ins, each drawn as an element that records what native would get:
+// rich text module's JavaScript (modules/rich-text: the part that resolves
+// every run's size, colour and link). Only the native views are stand-ins,
+// each drawn as an element that records what native would get:
 //
-// - <rn-block>: the UITextView a selectable block becomes on the iPhone;
-// - <rn-run>: one of its runs, with the style the native run is given (as
-//   JSON in data-style), its press handler and accessibility props;
+// - <rn-block>: the native text view a selectable block becomes on the
+//   phones (modules/rich-text's native view), its paragraph's line height
+//   and first run's size and colour as its style;
+// - <rn-run>: one of its runs, with what the native view draws it with (its
+//   size, colour, weight and the paragraph's line height, as JSON in
+//   data-style) and its link id (data-link);
 // - <rn-text>, <rn-view>, <rn-pressable>: React Native's Text, View and
 //   Pressable (any other react-native export is a plain <rn-view>).
 //
@@ -30,12 +33,6 @@ const { JSDOM } = require('jsdom');
 /** The platform the stand-in reports (Platform.OS); set before rendering. */
 const platform = { OS: 'ios' };
 
-/** The screen reader the stand-in AccessibilityInfo reports; `setScreenReader` tells the app as the phone would. */
-let screenReaderListener = null;
-function setScreenReader(on) {
-  if (screenReaderListener) screenReaderListener(on);
-}
-
 // ── react-native ────────────────────────────────────────────────────────
 function flatten(style) {
   if (!style) return {};
@@ -47,7 +44,7 @@ function flatten(style) {
 function host(tag) {
   return function Host({ children, style, ...props }) {
     const attrs = { 'data-style': JSON.stringify(flatten(style)) };
-    for (const key of ['accessibilityRole', 'accessibilityLabel', 'selectable', 'numberOfLines', 'testID']) {
+    for (const key of ['accessibilityRole', 'accessibilityLabel', 'selectable', 'numberOfLines', 'testID', 'importantForAccessibility']) {
       if (props[key] !== undefined && props[key] !== null) attrs[`data-${key.toLowerCase()}`] = String(props[key]);
     }
     if (props.onPress) attrs['data-onpress'] = 'true';
@@ -71,12 +68,28 @@ const named = {
   StyleSheet: { create: (s) => s, flatten, hairlineWidth: 1, absoluteFill: {}, absoluteFillObject: {} },
   Platform: { get OS() { return platform.OS; }, select: (o) => (platform.OS in o ? o[platform.OS] : o.default), Version: 18 },
   AccessibilityInfo: {
-    isScreenReaderEnabled: () => Promise.resolve(false),
     isReduceMotionEnabled: () => Promise.resolve(false),
-    addEventListener: (event, fn) => { if (event === 'screenReaderChanged') screenReaderListener = fn; return { remove: noop }; },
+    addEventListener: () => ({ remove: noop }),
     announceForAccessibility: noop,
   },
   Linking: { openURL: () => Promise.resolve() },
+  // Colours as React Native's processColor gives them on the iPhone
+  // (unsigned ARGB): #rgb, #rrggbb, #rrggbbaa and rgb()/rgba(); a name the
+  // stand-in doesn't know is unreadable, as an unknown one is on a phone.
+  processColor: (c) => {
+    if (typeof c === 'number') return c;
+    const v = String(c).trim().toLowerCase();
+    const names = { red: 'ff0000', black: '000000', white: 'ffffff', transparent: null };
+    if (v === 'transparent') return 0;
+    let m = /^#([0-9a-f]{3})$/.exec(v);
+    if (m) return parseInt('ff' + [...m[1]].map((x) => x + x).join(''), 16);
+    m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/.exec(v);
+    if (m) return parseInt((m[2] || 'ff') + m[1], 16);
+    m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(v);
+    if (m) return ((Math.round((m[4] === undefined ? 1 : +m[4]) * 255) << 24) | (+m[1] << 16) | (+m[2] << 8) | +m[3]) >>> 0;
+    if (names[v]) return parseInt('ff' + names[v], 16);
+    return null;
+  },
   Keyboard: { dismiss: noop, addListener: () => ({ remove: noop }) },
   Dimensions: { get: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }), addEventListener: () => ({ remove: noop }) },
   useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
@@ -92,12 +105,31 @@ const reactNative = new Proxy(named, {
   },
 });
 
-// ── The iPhone text view's native parts ─────────────────────────────────
-const RNUITextViewNative = host('rn-block');
-const RNUITextViewChildNative = host('rn-run');
-function RunNative(props) {
-  // The native run draws `text`, not children.
-  return React.createElement(RNUITextViewChildNative, props, props.text);
+// ── The rich text module's native view ──────────────────────────────────
+/** An unsigned ARGB number as #rrggbb (opaque) or rgba(), as a style writes it. */
+const hex = (n) => {
+  const a = (n >>> 24) & 255;
+  const rgb = (n & 0xffffff).toString(16).padStart(6, '0');
+  return a === 255 ? `#${rgb}` : `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a / 255})`;
+};
+/** The native view as an <rn-block> of <rn-run>s, each run's words its text. */
+function RichTextNative({ paragraph, selectable, header, testID, onLinkPress }) {
+  const runStyle = (r) => ({
+    fontSize: r.size, color: hex(r.color), fontWeight: String(r.weight), lineHeight: paragraph.lineHeight || undefined,
+    ...(r.italic ? { fontStyle: 'italic' } : {}), ...(r.mono ? { fontFamily: 'monospace' } : {}),
+  });
+  const first = paragraph.runs[0];
+  const attrs = {
+    'data-style': JSON.stringify({ lineHeight: paragraph.lineHeight || undefined, ...(first ? { fontSize: first.size, color: hex(first.color) } : {}) }),
+    'data-selectable': String(selectable),
+    'data-header': String(header),
+    'data-paragraph': JSON.stringify(paragraph),
+  };
+  if (testID) attrs['data-testid'] = testID;
+  if (onLinkPress) attrs['data-onlinkpress'] = 'true';
+  return React.createElement('rn-block', attrs, paragraph.runs.map((r, i) => React.createElement('rn-run', {
+    key: i, 'data-style': JSON.stringify(runStyle(r)), ...(r.link ? { 'data-link': r.link } : {}), ...(r.kind === 1 ? { 'data-picture': r.pictureId } : {}),
+  }, r.text)));
 }
 
 // ── Stand-ins for what needs a phone ────────────────────────────────────
@@ -127,17 +159,19 @@ const stub = new Proxy(() => {}, {
 });
 
 /** Packages the app or its two text libraries load for real; any other package they import (expo-*, the web view, routing, storage) is the stand-in. */
-const REAL = ['react', 'markdown-it', '@ronradtke/react-native-markdown-display', '@bsky.app/react-native-uitextview'];
+const REAL = ['react', 'markdown-it', '@ronradtke/react-native-markdown-display'];
 const isPackage = (request) => !/^(\.|\/|@\/|node:)/.test(request) && !Module.builtinModules.includes(request);
 const packageName = (request) => request.split('/').slice(0, request.startsWith('@') ? 2 : 1).join('/');
 /** Whether `file` is the app's own code or one of its two text libraries (whose phone-only imports are stood in for). */
-const appSide = (file) => !!file && (file.startsWith(path.join(__dirname, '..', 'src')) || /node_modules[\\/](@ronradtke[\\/]react-native-markdown-display|@bsky\.app[\\/]react-native-uitextview)[\\/]/.test(file));
+const appSide = (file) => !!file && (file.startsWith(path.join(__dirname, '..', 'src')) || file.startsWith(path.join(__dirname, '..', 'modules'))
+  || /node_modules[\\/]@ronradtke[\\/]react-native-markdown-display[\\/]/.test(file));
+/** The rich text module's native view file (modules/rich-text/src/native.ts). */
+const NATIVE_VIEW = path.join(__dirname, '..', 'modules', 'rich-text', 'src', 'native');
 
 /** What a stood-in request resolves to, and the module it loads as. */
 const FAKES = new Map([
   ['@rn/react-native', reactNative],
-  ['@rn/uitextview-native', { __esModule: true, default: RNUITextViewNative }],
-  ['@rn/uitextview-child-native', { __esModule: true, default: RunNative }],
+  ['@rn/rich-text-native', { __esModule: true, NativeRichText: RichTextNative }],
   ['@rn/stub', stub],
 ]);
 
@@ -145,8 +179,7 @@ const resolve = Module._resolveFilename;
 Module._resolveFilename = function (request, parent, ...rest) {
   if (request === 'react-native') return '@rn/react-native';
   if (isPackage(request) && appSide(parent?.filename) && !REAL.includes(packageName(request))) return '@rn/stub';
-  if (/RNUITextViewChildNativeComponent$/.test(request)) return '@rn/uitextview-child-native';
-  if (/RNUITextViewNativeComponent$/.test(request)) return '@rn/uitextview-native';
+  if (request === './native' && parent?.filename?.startsWith(path.dirname(NATIVE_VIEW))) return '@rn/rich-text-native';
   return resolve.call(this, request, parent, ...rest);
 };
 const load = Module._load;
@@ -178,4 +211,4 @@ function render(element) {
 /** An element's recorded style. */
 const styleOf = (el) => JSON.parse(el.getAttribute('data-style') || '{}');
 
-module.exports = { platform, setScreenReader, render, styleOf, React, SRC: path.join(__dirname, '..', 'src') };
+module.exports = { platform, render, styleOf, React, SRC: path.join(__dirname, '..', 'src') };

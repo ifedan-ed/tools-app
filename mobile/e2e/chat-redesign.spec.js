@@ -153,7 +153,8 @@ test('a row\'s long-press: Rename, Pin, Export PDF, Delete — Rename saves, Del
   await expect.poll(() => api.calls('/clinical-assistant/chats/33').filter((c) => c.method === 'DELETE').length).toBe(1);
 });
 
-test('Pin from a row moves it to Pinned; Export PDF in the browser offers Share as text', async ({ page, api }) => {
+test('Pin from a row moves it to Pinned; Export PDF from a row has the server typeset that chat and downloads it', async ({ page, api }) => {
+  const pdfs = H.pdfServer(api, 'croup.pdf');
   await page.goto('/');
   await page.getByLabel('Open chats').click();
   const drawer = page.getByTestId('chats-drawer');
@@ -163,10 +164,18 @@ test('Pin from a row moves it to Pinned; Export PDF in the browser offers Share 
   const pinnedFirst = await drawer.locator('[data-testid^="chat-row-"]').first().getAttribute('data-testid');
   expect(['chat-row-41', 'chat-row-34']).toContain(pinnedFirst);
   await H.longPress(drawer.getByTestId('chat-row-31'));
+  // Chat 31 is not open, so its messages are fetched first; the PDF is made
+  // by the server on every build, the browser's included, and downloaded.
+  const download = page.waitForEvent('download');
   await page.getByTestId('chat-menu').getByRole('button', { name: 'Export PDF', exact: true }).click();
-  await expect(page.getByText('PDF isn\'t available right now. Share as text instead.')).toBeVisible();
-  await H.shot(page, 'export-fallback');
-  await page.getByTestId('confirm-ok').click();
+  expect((await download).suggestedFilename()).toBe('croup.pdf');
+  expect(pdfs()).toHaveLength(1);
+  const sent = pdfs()[0].body;
+  expect(sent.title).toBe('Croup: nebulized epinephrine and observation');
+  expect(sent.answers).toHaveLength(1);
+  expect(sent.answers[0].question).toBe(H.CROUP[0].content);
+  expect(sent.answers[0].text).toContain('Give nebulized epinephrine now.');
+  // No text stand-in is offered any more: the old fallback is gone for chats.
   await expect(page.getByText('PDF isn\'t available right now. Share as text instead.')).toHaveCount(0);
 });
 
@@ -655,12 +664,20 @@ test('an admin\'s + menu has Download transcript, which saves the website\'s cli
   expect((await download).suggestedFilename()).toBe('clinical-chat.json');
 });
 
-test('Export PDF from + in the browser offers Share as text', async ({ page }) => {
+test('Export PDF from +: a PDF the server refuses says the server\'s own sentence, and nothing is downloaded', async ({ page, api }) => {
+  const refusal = 'This chat cannot be exported: an answer has more sources than a PDF can list.';
+  api.on('/clinical-assistant/export/pdf', { __raw: { status: 400, contentType: 'application/json',
+    body: JSON.stringify({ success: false, error: refusal, code: 'EXPORT_TOO_LARGE' }) } }, 'POST');
+  let downloads = 0;
+  page.on('download', () => { downloads += 1; });
   await page.goto('/chat/31');
+  await expect(page.getByText('Give nebulized epinephrine now.', { exact: false })).toBeVisible();
   await page.getByLabel('Add photos and more').click();
   await page.getByTestId('plus-menu').getByLabel('Export PDF').click();
-  await expect(page.getByText('PDF isn\'t available right now. Share as text instead.')).toBeVisible();
-  await page.getByTestId('confirm-cancel').click();
+  await expect(page.getByText(refusal, { exact: true })).toBeVisible();
+  expect(api.calls('/clinical-assistant/export/pdf')).toHaveLength(1);
+  await expect(page.getByText('PDF isn\'t available right now. Share as text instead.')).toHaveCount(0);
+  expect(downloads).toBe(0);
 });
 
 test('the budget warning, in the website\'s words: clamped with More at 90%, Send blocked over the limit', async ({ page, api }) => {
@@ -771,15 +788,19 @@ test('Export PDF on an answer\'s row: that answer and its question only', async 
     { role: 'assistant', content: 'Second answer: home after 4 hours with no stridor at rest [1].', sources: H.SOURCES }]);
   await page.goto('/chat/31');
   await expect(page.getByTestId('answer')).toHaveCount(2);
+  const pdfs = H.pdfServer(api);
+  const download = page.waitForEvent('download');
   await page.getByTestId('answer').first().getByTestId('answer-export').click();
-  // The browser build makes no PDF; Share as text carries what the PDF would.
-  await expect(page.getByText('PDF isn\'t available right now. Share as text instead.')).toBeVisible();
-  await page.evaluate(() => { window.__shared = []; navigator.share = async (d) => { window.__shared.push(d.text || ''); }; });
-  await page.getByTestId('confirm-ok').click();
-  await expect.poll(() => page.evaluate(() => window.__shared.length)).toBe(1);
-  const text = await page.evaluate(() => window.__shared[0]);
-  expect(text).toContain('Give nebulized epinephrine now.');
-  expect(text).not.toContain('Second answer');
+  // The server typesets what is sent: the first answer and its own question,
+  // nothing of the second.
+  expect((await download).suggestedFilename()).toBe('clinical-assistant.pdf');
+  expect(pdfs()).toHaveLength(1);
+  const { answers } = pdfs()[0].body;
+  expect(answers).toHaveLength(1);
+  expect(answers[0].question).toBe(H.CROUP[0].content);
+  expect(answers[0].text).toContain('Give nebulized epinephrine now.');
+  expect(JSON.stringify(answers)).not.toContain('Second answer');
+  expect(JSON.stringify(answers)).not.toContain('when can she go home');
 });
 
 // ── Additions (A3) ─────────────────────────────────────────────────────────

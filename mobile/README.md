@@ -45,19 +45,28 @@ header): a long press there would also tap it. Each paragraph is selected on
 its own; tables, code, pictures and drawn formulas are drawn as before. A
 Sources passage cut to six lines is selectable once Show all opens it.
 
-`src/components/ReadingText.tsx` does it: on the iPhone a selectable
-paragraph is a UITextView (`@bsky.app/react-native-uitextview`, a native
-module, so the iPhone needs a new build for it), on Android and in the
-browser build React Native's selectable Text. A citation inside a paragraph
-on the iPhone is drawn as a run of text rather than a pill, so it can still be
-tapped. Every run in a UITextView is given a font size and colour (its
-native default size is 0, which draws nothing). While VoiceOver is on, the
-iPhone uses React Native's Text instead, so links and citations keep their
-roles and labels (`src/lib/screenReader.ts`).
+`src/components/ReadingText.tsx` does it: on the phones a selectable
+paragraph is the app's own native text view, `modules/rich-text` (an Expo
+module in Swift and Kotlin, shared unchanged with the danitex apps; its README
+says how it works; `tests/rich-text-checksum.test.cjs` fails when this copy
+no longer matches the hash in its `CHECKSUM`, so the copies stay identical), and in the browser build React Native's selectable Text.
+Links and citation numbers in a paragraph are runs of its text that the
+system itself treats as links, so VoiceOver and TalkBack find and open them;
+a citation in a paragraph is a run of text rather than a pill. Every run has
+a font size and a colour (a run without a size is refused, never drawn at
+0). A paragraph takes its words' width, as a Text does (a calculator's value
+in its row), an answer's paragraph its column's. A heading in an answer is a
+heading to VoiceOver and TalkBack: its text view carries the heading trait. The module is native code:
+both phones need a new build for it.
 
 `tests/reading-text-render.test.cjs` draws the answers, the Sources sheet and
-the tools' screens in Node (`tests/native-render.cjs`: the real components
-and text libraries, stand-ins for the native views) and checks each of these.
+the tools' screens in Node (`tests/native-render.cjs`: the real components,
+the markdown library and the rich text module's JavaScript, stand-ins for the
+native views) and checks each of these; `tests/rich-text-module.test.cjs`
+checks the module itself. On the phones, the e2e builds' screen
+`src/app/e2e-richtext.tsx` (pedai://e2e-richtext) and the Maestro flow
+`.maestro/rich-text.yaml` check selection, Copy and a link tap; it runs on
+its own, with no sign-in, through `.eas/workflows/rich-text-walk.yml`.
 
 An answer's Copy (and the take home's) gives the words without Markdown
 marks: citations as the numbers the chips show and the cited sources listed

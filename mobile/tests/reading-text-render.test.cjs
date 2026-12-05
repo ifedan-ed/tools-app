@@ -7,18 +7,20 @@
 //    colour (and, in an answer, its line height). The native run's default
 //    size is 0: a run left without one (a line break, inline maths) was
 //    there but invisible.
-// 2. With VoiceOver on, nothing is a text view: links keep their link role,
-//    citations are pills again with "Source n", both can be activated.
-// 3. No selectable text sits inside something tapped (a long press to
+// 2. No selectable text sits inside something tapped (a long press to
 //    select would fire the tap when the finger lifts).
-// 4. The Sources sheet: a cut passage is not selectable (Android can drop
+// 3. The Sources sheet: a cut passage is not selectable (Android can drop
 //    the "…" of a selectable cut Text); a whole one is.
+//
+// Since the app's own native text view (modules/rich-text) replaced
+// Bluesky's, a block is that view on both phones; its links and citation
+// numbers are runs with a link id the view opens.
 const { test, describe, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 
 const h = require('./native-render.cjs');
-const { React, render, styleOf, platform, setScreenReader } = h;
+const { React, render, styleOf, platform } = h;
 const { Markdown } = require('../src/components/Markdown.tsx');
 const { ReadingText } = require('../src/components/ReadingText.tsx');
 const { SourcesSheet } = require('../src/components/SourcesSheet.tsx');
@@ -82,9 +84,9 @@ function runsIn(body) {
   });
 }
 
-beforeEach(() => { platform.OS = 'ios'; setScreenReader(false); });
+beforeEach(() => { platform.OS = 'ios'; });
 
-describe('on the iPhone every run in a text view has a size and a colour', () => {
+describe('on the phones every run in a text view has a size and a colour', () => {
   for (const [where, what] of DRAWN()) {
     test(where, () => {
       const blocks = runsIn(render(what));
@@ -125,36 +127,6 @@ describe('on the iPhone every run in a text view has a size and a colour', () =>
   });
 });
 
-describe('with VoiceOver on, reading text is React Native Text with its links and citations', () => {
-  test('an answer: no text views; links keep their role, citations are pills with "Source n"; both can be activated', () => {
-    setScreenReader(true);
-    const body = render(el(Markdown, { variant: 'chat', sources: SOURCES, onCite: () => {} }, ANSWER));
-    assert.equal(body.querySelectorAll('rn-block, rn-run').length, 0);
-    const link = body.querySelector('rn-text[data-accessibilityrole="link"]');
-    assert.ok(link && link.textContent.includes('the guide') && link.getAttribute('data-onpress'), 'the link is a link');
-    const pills = [...body.querySelectorAll('rn-pressable[data-accessibilityrole="link"]')];
-    assert.deepEqual([...new Set(pills.map((p) => p.getAttribute('data-accessibilitylabel')))], ['Source 1', 'Source 2']);
-    assert.ok(pills.every((p) => p.getAttribute('data-onpress')));
-    // Still selectable as React Native allows.
-    assert.ok(body.querySelector('rn-text[data-selectable="true"]'));
-  });
-
-  test('a Scribe note\'s citation chips and the Sources sheet\'s PubMed link keep their roles', () => {
-    setScreenReader(true);
-    const note = render(el(Markdown, { sources: SOURCES, onCite: () => {} }, 'Give fluids [1].'));
-    const chip = note.querySelector('rn-text[data-accessibilitylabel="Source 1"]');
-    assert.ok(chip && chip.getAttribute('data-accessibilityrole') === 'link' && chip.getAttribute('data-onpress'));
-    const pmid = render(sheet()).querySelector('rn-text[data-accessibilityrole="link"]');
-    assert.ok(pmid && pmid.textContent === '123');
-  });
-
-  test('turned off again, the text views come back', () => {
-    setScreenReader(true);
-    setScreenReader(false);
-    assert.ok(render(el(Markdown, { variant: 'chat', sources: SOURCES }, ANSWER)).querySelectorAll('rn-block').length > 0);
-  });
-});
-
 describe('no selectable text inside something tapped', () => {
   for (const os of ['ios', 'android']) {
     for (const [where, what] of DRAWN()) {
@@ -184,7 +156,11 @@ describe('no selectable text inside something tapped', () => {
 });
 
 describe('the Sources sheet\'s passages', () => {
-  const passages = (body) => [...body.querySelectorAll('rn-text, rn-block')].filter((n) => n.textContent.startsWith('A passage') || n.textContent === 'A short passage.');
+  // The hidden copy of a block's words that gives it its width (the rich
+  // text module's fitContent) is not a passage of its own.
+  const ghost = (n) => n.closest('[data-importantforaccessibility="no-hide-descendants"]');
+  const passages = (body) => [...body.querySelectorAll('rn-text, rn-block')]
+    .filter((n) => !ghost(n) && (n.textContent.startsWith('A passage') || n.textContent === 'A short passage.'));
   for (const os of ['ios', 'android']) {
     test(`${os}: a long passage is cut to six lines and not selectable until Show all; a short one is whole and selectable`, () => {
       platform.OS = os;
@@ -201,4 +177,34 @@ describe('the Sources sheet\'s passages', () => {
       assert.equal(long.getAttribute('data-selectable'), 'true');
     });
   }
+});
+
+describe('links and citations are runs of the paragraph, opened by the text view', () => {
+  for (const os of ['ios', 'android']) {
+    test(`${os}: an answer's link and citation numbers`, () => {
+      platform.OS = os;
+      const body = render(el(Markdown, { variant: 'chat', sources: SOURCES, onCite: () => {} }, ANSWER));
+      const runs = [...body.querySelectorAll('rn-block rn-run')];
+      const linked = runs.filter((r) => r.getAttribute('data-link') !== null).map((r) => r.textContent);
+      assert.ok(linked.includes('the guide'), 'the link is a linked run');
+      assert.ok(linked.some((t) => /\u00a0\d\u00a0/.test(t)), 'a citation number is a linked run');
+      const block = runs.find((r) => r.textContent === 'the guide').closest('rn-block');
+      assert.equal(block.getAttribute('data-onlinkpress'), 'true');
+      // No pill (a view) inside a text view.
+      assert.equal(body.querySelector('rn-block rn-pressable, rn-block rn-view'), null);
+    });
+  }
+  for (const os of ['ios', 'android']) {
+    test(`${os}: a heading's block is a heading to VoiceOver and TalkBack (the text view's trait); no other block is`, () => {
+      platform.OS = os;
+      const body = render(el(Markdown, { variant: 'chat' }, '## Dosing\n\nGive **15 mg/kg**.\n\n### Children\n\n- by weight'));
+      const blocks = [...body.querySelectorAll('rn-block')].map((b) => [b.textContent, b.getAttribute('data-header')]);
+      assert.deepEqual(blocks, [['Dosing', 'true'], ['Give 15 mg/kg.', 'false'], ['Children', 'true'], ['by weight', 'false']]);
+    });
+  }
+  test('the browser build keeps React Native Text and its pills', () => {
+    platform.OS = 'web';
+    const body = render(el(Markdown, { variant: 'chat', sources: SOURCES, onCite: () => {} }, ANSWER));
+    assert.equal(body.querySelector('rn-block'), null);
+  });
 });
