@@ -36,7 +36,7 @@ export function NoteTypeSheet({ open, onClose, current, variants, onChoose, only
                       <TypeTile type={t.id} />
                       <View style={{ flex: 1 }}>
                         <Text style={st.name}>{t.name}</Text>
-                        <Text style={st.about} numberOfLines={2}>{t.about}</Text>
+                        <Text style={st.about}>{t.about}</Text>
                       </View>
                       {on ? <Icon name="check" size={22} color={colors.primary} /> : null}
                     </Pressable>
@@ -60,5 +60,5 @@ const st = StyleSheet.create({
   main: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingHorizontal: 18, paddingTop: 10 },
   name: { color: colors.text, fontSize: 16, fontWeight: "700" },
   about: { color: colors.muted, fontSize: 13.5, lineHeight: 18, marginTop: 2 },
-  seg: { marginLeft: 70, marginRight: 18, marginTop: 8 },
+  seg: { marginHorizontal: 18, marginTop: 8 },
 });

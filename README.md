@@ -20,5 +20,11 @@ repository's secrets and uploads it to TestFlight or a Google Play track. It
 runs only when started by hand. The steps are in `mobile/fastlane/Fastfile`.
 Each uploaded build is recorded as a release of this repository.
 
+## Checks
+
+A branch pushed here runs "App checks" (`.github/workflows/app-checks.yml`):
+types, lint, unit and browser tests, and an Android debug build. Nothing is
+signed or published.
+
 This repository is a copy made from the app's own repository, where it is
 developed. Changes are not taken here.

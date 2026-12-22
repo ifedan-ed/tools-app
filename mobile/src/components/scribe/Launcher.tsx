@@ -32,7 +32,7 @@ export function Launcher({ onCapture, onType, onNew, holdsBar }: {
   const [choice, choose] = useNoteChoice();
   const top = useBarItems()[0];
   const bar = holdsBar && !!top;
-  const live = bar && (top.state.k === "recording" || top.state.k === "paused" || top.state.k === "saving");
+  const live = bar && (top.state.k === "recording" || top.state.k === "paused" || top.state.k === "saving" || top.state.k === "unsaved");
   const [sheet, setSheet] = useState(false);
   const def = noteType(choice.type);
   const variant = variantOf(def.id, choice.variants[def.id]);
@@ -42,7 +42,7 @@ export function Launcher({ onCapture, onType, onNew, holdsBar }: {
       <View style={st.row}>
         <Pressable onPress={() => { tap(); setSheet(true); }} style={st.selector} accessibilityRole="button" accessibilityLabel={`Note: ${def.name}. Change`}>
           <TypeTile type={def.id} size={32} />
-          <Text style={st.selName} numberOfLines={1}>{def.name}</Text>
+          <Text style={st.selName}>{def.name}</Text>
           <Icon name="down" size={20} color={colors.muted} />
         </Pressable>
         {bar ? (
@@ -67,11 +67,11 @@ export function Launcher({ onCapture, onType, onNew, holdsBar }: {
         ) : also ? (
           <Pressable onPress={() => { tap(); choose(also.id); }} style={st.also} accessibilityRole="button" accessibilityLabel={`Switch to ${also.name}`}>
             <Icon name={also.icon} size={16} color={colors.primary} />
-            <Text style={st.alsoText} numberOfLines={1}>{also.name}</Text>
+            <Text style={st.alsoText}>{also.name}</Text>
           </Pressable>
         ) : null}
       </View>
-      {live ? <Text style={st.caption}>One recording at a time — starting another saves this one.</Text> : null}
+      {live ? <Text style={st.caption}>{top.state.k === "unsaved" ? "Save this recording before starting another." : "One recording at a time — starting another saves this one."}</Text> : null}
       {def.variants && !live ? (
         <Segmented value={variant || def.variants[0].id} onChange={(v) => choose(def.id, v)} options={def.variants.map((v) => [v.id, v.label, v.full])} compact />
       ) : null}
@@ -111,14 +111,14 @@ const st = StyleSheet.create({
     shadowColor: "#111827", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 8,
   },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  selector: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10 },
+  selector: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 8, paddingVertical: 6 },
   selName: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
-  also: { flexDirection: "row", alignItems: "center", gap: 6, height: 40, maxWidth: 132, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.border },
+  also: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, maxWidth: "43%", paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border },
   alsoText: { flexShrink: 1, color: colors.text, fontSize: 14.5, fontWeight: "600" },
-  capture: { flex: 1, minHeight: 56, borderRadius: 14, backgroundColor: colors.danger, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 10 },
-  captureText: { color: "#fff", fontSize: 17, fontWeight: "800" },
-  paste: { width: 132, minHeight: 56, borderRadius: 14, borderWidth: 1, borderColor: colors.border, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  pasteText: { color: colors.text, fontSize: 15, fontWeight: "700" },
+  capture: { flex: 1, minHeight: 56, borderRadius: 14, backgroundColor: colors.danger, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, padding: 6 },
+  captureText: { flexShrink: 1, color: "#fff", fontSize: 17, fontWeight: "800", textAlign: "center" },
+  paste: { width: "43%", maxWidth: 176, minHeight: 56, borderRadius: 14, borderWidth: 1, borderColor: colors.border, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, padding: 6 },
+  pasteText: { flexShrink: 1, color: colors.text, fontSize: 15, fontWeight: "700", textAlign: "center" },
   small: { width: 48, height: 48, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   smallCapture: { backgroundColor: colors.danger },
   smallPaste: { borderWidth: 1, borderColor: colors.border },

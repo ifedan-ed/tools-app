@@ -13,7 +13,6 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const { JSDOM } = require('jsdom');
 
 const stub = (request, exports) => {
@@ -36,7 +35,6 @@ function websiteTab(tab, component, script) {
     get() { return this.textContent; }, set(v) { this.textContent = v; }, configurable: true,
   });
   const sent = [];
-  const loaders = {};
   const noop = () => {};
   const context = {
     window, document: window.document, console: { log: noop, warn: noop, error: noop },
@@ -47,18 +45,30 @@ function websiteTab(tab, component, script) {
     getUserMemoryContext: async () => MEMORIES, createTimer: () => ({ start: noop, stop: () => 0, resume: noop, reset: noop }),
     createSpeechRecognition: () => null, deduplicateFinal: (a) => a, wirePauseButton: noop,
     AudioRecorder: function AudioRecorder() { this.start = async () => {}; this.stop = async () => null; }, transcribeAudio: async () => ({}),
-    registerEncounterLoadHandler: (type, fn) => { loaders[type] = fn; }, saveEncounter: noop,
     fetch: async (url, opts = {}) => {
       sent.push({ url, method: opts.method || 'GET', body: opts.body ? JSON.parse(opts.body) : null });
       return { ok: true, status: 200, json: async () => ({ success: true, hpi: 'HPI.', soap: 'SOAP.' }) };
     },
   };
-  vm.createContext(context);
-  vm.runInContext(read(`public/js/${script}`), context, { filename: script });
+  window.AccountBoundary = {active:()=>true,capture:()=>1,valid:()=>true,storageKey:k=>k};
+  for (const [k,v] of Object.entries(context)) if (!(k in window)) window[k] = v;
+  window.HTMLElement.prototype.scrollIntoView = noop;
+  window.Function('"use strict";\n'+read(`public/js/${script}`))();
+  window.eval(read('public/js/encounters.js'));
   window.document.dispatchEvent(new window.CustomEvent('tabChanged', { detail: { tab } }));
   const d = window.document;
   return {
-    d, sent, loaders,
+    d, sent,
+    load: async fields=>{
+      const saved = {id:64,version:3,enc_type:tab,label:'Example',...fields};
+      const pre=tab==='encounter'?'enc':tab;
+      window.fetch = async path=>({ok:true,status:200,json:async()=>path.endsWith('/64')?{success:true,encounter:saved}:{success:true,encounters:[saved]}});
+      d.getElementById('btn-'+pre+'-load').click();
+      await settle();
+      d.querySelector('.enc-pop-item[data-id="64"]').click();
+      await settle();
+      assert.equal(window['_savedEncId_'+tab],64);
+    },
     set: (id, value) => { d.getElementById(id).value = value; },
     text: (id, value) => { d.getElementById(id).textContent = value; },
     generate: async (id) => { d.getElementById(id).dispatchEvent(new window.MouseEvent('click', { bubbles: true })); await settle(); await settle(); },
@@ -142,8 +152,7 @@ describe('SOAP Note', () => {
     const written = await notes.writeNote({ type: 'soap', variant: 'picu', transcript: TRANSCRIPT, age: '5 years', gender: 'Male', setting: 'outpatient', cc: '', instructions: 'x' });
     assert.equal(written.encType, 'soap');
     const site = websiteTab('soap', 'soap.html', 'soap.js');
-    // The server keeps partial_data as a string (src/routes/encounters.js partialToString).
-    site.loaders.soap({ transcript: TRANSCRIPT, generated_note: written.note, partial_data: JSON.stringify(written.partialData) });
+    await site.load({ transcript: TRANSCRIPT, generated_note: written.note, partial_data: JSON.stringify(written.partialData) });
     assert.equal(site.d.getElementById('soap-type').value, 'picu');
     assert.equal(site.d.getElementById('soap-age').value, '5 years');
     assert.equal(site.d.getElementById('soap-gender').value, 'Male');
@@ -154,7 +163,7 @@ describe('SOAP Note', () => {
 test('an Encounter HPI saved by the app fills the website\'s Age and Gender when it is loaded there', async () => {
   const written = await notes.writeNote({ type: 'encounter', transcript: TRANSCRIPT, age: '4 years', gender: 'Female', setting: 'ed', cc: '' });
   const site = websiteTab('encounter', 'encounter.html', 'liveEncounter.js');
-  site.loaders.encounter({ transcript: TRANSCRIPT, generated_note: written.note, partial_data: JSON.stringify(written.partialData) });
+  await site.load({ transcript: TRANSCRIPT, generated_note: written.note, partial_data: JSON.stringify(written.partialData) });
   assert.equal(site.d.getElementById('enc-age').value, '4 years');
   assert.equal(site.d.getElementById('enc-gender').value, 'Female');
 });

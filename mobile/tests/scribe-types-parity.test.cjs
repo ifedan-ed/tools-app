@@ -13,7 +13,6 @@ const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const { JSDOM } = require('jsdom');
 
 const stub = (request, exports) => {
@@ -99,6 +98,60 @@ describe('each type\'s request carries the page\'s state, the model and the memo
 });
 
 describe('ED: stage by stage, then Save & Done', () => {
+  test('an unwritten second dictation stays open until it has a stage note', async () => {
+    const d = drafts.newDraft('ed', undefined, { transcript: 'Original words.', patient: patient() });
+    await write.writeDraft(d.id);
+    assert.ok(write.addStage(d.id));
+    drafts.updateDraft(d.id,{transcript:'More findings.'});
+    sent=[];
+    await assert.rejects(write.finalizeDraft(d.id),/stage 2/i);
+    assert.equal(sent.filter(s=>s.path==='/ed-encounters/finalize').length,0);
+    assert.equal(drafts.getDraft(d.id).transcript,'More findings.');
+    assert.ok(!details.edOf(drafts.getDraft(d.id)).finalized);
+  });
+  test('edited words cannot be discarded by Add more or left out of the signed-off note',async()=>{
+    const d=drafts.newDraft('ed',undefined,{transcript:'Initial.',patient:patient()});
+    await write.writeDraft(d.id);
+    drafts.updateDraft(d.id,{transcript:'Initial. Later update.'});
+    assert.equal(write.addStage(d.id),false);
+    assert.equal(drafts.getDraft(d.id).transcript,'Initial. Later update.');
+    await assert.rejects(write.finalizeDraft(d.id),/stage 1/i);
+    await write.writeDraft(d.id);
+    await write.finalizeDraft(d.id);
+    assert.equal(last('/ed-encounters/finalize').stages[0].transcript,'Initial. Later update.');
+  });
+  test('a rejected final save reports the failure and keeps the final text for a direct retry',async t=>{
+    const d=drafts.newDraft('ed',undefined,{transcript:'Initial.',patient:patient()});
+    await write.writeDraft(d.id);
+    const f=global.fetch;
+    t.after(()=>{global.fetch=f;});
+    global.fetch=async (url, opts)=>url.endsWith('/encounters/saved')?
+      {ok:false,status:500,text:async()=>JSON.stringify({error:'Save failed'})}:f(url,opts);
+    sent=[];
+    await assert.rejects(write.finalizeDraft(d.id),/save|retry/i);
+    const current=drafts.getDraft(d.id);
+    assert.equal(current.note,'Final note.');
+    assert.equal(current.saveState,'error');
+    assert.equal(current.status,'final');
+    global.fetch=f;
+    await save.saveNow(d.id);
+    assert.equal(drafts.getDraft(d.id).saveState,'saved');
+    assert.equal(last('/encounters/saved').status,'final');
+    assert.equal(sent.filter(s=>s.path==='/ed-encounters/finalize').length,1);
+  });
+  test('an edit arriving during consolidation cannot be marked as part of the final result',async t=>{
+    const d=drafts.newDraft('ed',undefined,{transcript:'Original.',patient:patient()});
+    await write.writeDraft(d.id);
+    const f=global.fetch;
+    t.after(()=>{global.fetch=f;});
+    global.fetch=async(url,opts)=>{
+      if(url.endsWith('/ed-encounters/finalize')) drafts.updateDraft(d.id, {transcript:'Additional findings.'},{edit:true});
+      return f(url,opts);
+    };
+    await assert.rejects(write.finalizeDraft(d.id),/changed|review/i);
+    assert.ok(!details.edOf(drafts.getDraft(d.id)).finalized);
+    assert.equal(drafts.getDraft(d.id).transcript,'Additional findings.');
+  });
   test('two stages (previousNote from the first), Add more only after a stage is written, then finalized and locked', async () => {
     const d = drafts.newDraft('ed', undefined, { transcript: 'Stage one words.', patient: patient({ cc: 'abdominal pain', gender: 'Non-binary/Other' }) });
     assert.equal(write.addStage(d.id), false, 'nothing written yet');
@@ -183,23 +236,29 @@ describe('partial_data round-trips, so each side resumes the other\'s', () => {
       AudioRecorder: function AudioRecorder() {}, transcribeAudio: async () => ({}), fetch: async () => ({ ok: true, json: async () => ({ success: true }) }),
     };
     w.AccountBoundary = { active: () => true, capture: () => 'o', valid: () => true, storageKey: (k) => k };
-    vm.createContext(context);
-    // encounters.js defines window.registerEncounterLoadHandler, which ed-encounters.js reads as a bare global.
-    vm.runInContext(read('public/js/encounters.js'), context, { filename: 'encounters.js' });
-    context.registerEncounterLoadHandler = w.registerEncounterLoadHandler;
-    vm.runInContext(read('public/js/ed-encounters.js'), context, { filename: 'ed-encounters.js' });
+    for (const [k,v] of Object.entries(context)) if (!(k in w)) w[k] = v;
+    // Load through the real popover, including registration in the order used by index.html.
+    w.Function('"use strict";\n'+read('public/js/ed-encounters.js'))();
+    w.eval(read('public/js/encounters.js'));
     w.document.dispatchEvent(new w.CustomEvent('tabChanged', { detail: { tab: 'ed' } }));
     const d = drafts.newDraft('ed', undefined, { patient: patient(), details: { ed: {
       stage: 2, stages: [{ transcript: 't1', note: 'Stage one note', dontMiss: [{ point: 'Appendicitis' }], model: 'm', generatedAt: '' }, { transcript: 't2', note: 'Stage two note', dontMiss: [], model: 'm', generatedAt: '' }],
       finalized: true, finalNote: 'The final note', mdm: { ...answer['/ed-encounters/finalize'].mdm },
     } }, note: 'The final note', status: 'final' });
     const body = save.saveBody(drafts.getDraft(d.id));
-    w._encLoadHandlers.ed({ label: 'Bed 2', transcript: body.transcript, generated_note: body.generated_note, partial_data: JSON.stringify(body.partial_data) });
+    const saved = { id:82, version:3, enc_type:'ed', label: 'Bed 2', transcript: body.transcript, generated_note: body.generated_note, partial_data: JSON.stringify(body.partial_data) };
+    w.fetch = async path=>({ok:true,status:200,json:async()=>path.endsWith('/82')?{success:true,encounter:saved}:{success:true,encounters:[saved]}});
+    w.document.getElementById('btn-ed-load').click();
+    await new Promise(resolve=>setImmediate(resolve));
+    w.document.querySelector('.enc-pop-item[data-id="82"]').click();
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(w._savedEncId_ed, 82);
     const text = w.document.body.textContent;
     assert.match(text, /Stage one note/);
     assert.match(text, /Stage two note/);
     assert.match(text, /The final note/);
     assert.equal(w.document.getElementById('ed-mdm-level-tag').textContent, '99284');
     assert.equal(w.document.getElementById('ed-label').value, 'Bed 2');
+    w.close();
   });
 });

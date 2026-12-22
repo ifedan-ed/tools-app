@@ -65,7 +65,8 @@ export function RecordingPill() {
   const keyboard = useKeyboardShown();
   const reduce = useReduceMotion();
   const [glow] = useState(() => new Animated.Value(1));
-  const live = snapshot.phase === "recording" || snapshot.phase === "paused";
+  const unsaved = snapshot.phase === "unsaved";
+  const live = snapshot.phase === "recording" || snapshot.phase === "paused" || unsaved;
   const pulsing = live && keyboard && snapshot.phase === "recording" && !reduce;
   useEffect(() => {
     if (!pulsing) { glow.setValue(1); return; }
@@ -86,10 +87,10 @@ export function RecordingPill() {
       style={({ pressed }) => [st.pill, pressed && { opacity: 0.8 }]}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={`${paused ? "Recording paused" : "Recording"}, ${time}. Open the recording`}
+      accessibilityLabel={`${unsaved ? "Recording not saved" : paused ? "Recording paused" : "Recording"}, ${time}. Open the recording`}
     >
-      <Animated.View style={[st.dot, paused && st.dotPaused, { opacity: glow }]} />
-      <Text style={st.time} maxFontSizeMultiplier={1.3}>{time}</Text>
+      <Animated.View style={[st.dot, (paused || unsaved) && st.dotPaused, { opacity: glow }]} />
+      <Text style={st.time} maxFontSizeMultiplier={1.3}>{unsaved ? "Not saved" : time}</Text>
     </Pressable>
   );
 }

@@ -1,6 +1,6 @@
 // One resource: its pages to swipe through, its downloads, and for whoever
 // made it a share link, Modify (rewritten on the server, as a job), sending
-// it to their Nextcloud, and Delete.
+// it to their Hearth, and Delete.
 //
 // Modify changes the whole resource, or one slide of a deck picked from the
 // deck's own list (SlidePicker; it never needs the pages to have been
@@ -144,7 +144,7 @@ export default function ResourceScreen() {
   const toNextcloud = () => act("cloud", async () => {
     if (!resource) return;
     const { path } = await sendToNextcloud(resource);
-    toast(path ? `Sent to Nextcloud: ${path}` : "Sent to Nextcloud");
+    toast(path ? `Sent to Hearth: ${path}` : "Sent to Hearth");
   });
   const remove = () => act("delete", async () => {
     if (!resource) return;
@@ -201,7 +201,7 @@ export default function ResourceScreen() {
               <Button icon="share" kind="outline" label="Share link" busy={busy === "link"} style={{ flex: 1 }}
                 onPress={() => act("link", () => shareLink(resource))} />
               {options.data?.nextcloudConnected ? (
-                <Button icon="upload" kind="outline" label="Nextcloud" busy={busy === "cloud"} style={{ flex: 1 }} onPress={toNextcloud} />
+                <Button icon="upload" kind="outline" label="Hearth" busy={busy === "cloud"} style={{ flex: 1 }} onPress={toNextcloud} />
               ) : null}
             </View>
           ) : null}

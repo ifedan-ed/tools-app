@@ -10,7 +10,7 @@
 //
 // It follows the recording from the microphone to the transcript, in the
 // same words as the list's chips (lib/scribe/store.ts): Recording · 12:41
-// (amber "5 min left" from 45:00), Paused, Paused by a call, Saving
+// (amber "5 min left" from 45:00), Paused, Recording interrupted, Saving
 // recording…, Waiting for signal, Uploading 64%, Transcribing…, and last
 // "Transcript ready · Review" — nothing more: the note is written only when
 // the clinician asks for it on the page. A note that needs a field first says
@@ -112,13 +112,14 @@ export function useBarItems(): ScribeItem[] {
 const TIP_KEY = "pa:recordingBarTip";
 let tipSeen: boolean | null = null;
 
-const LIVE = new Set(["recording", "paused", "saving"]);
+const LIVE = new Set(["recording", "paused", "saving", "unsaved"]);
 
 function lineTwo(item: ScribeItem): string {
   const s = item.state;
   switch (s.k) {
     case "recording": return s.ms >= LAST_MINUTES_AT ? `${Math.max(0, Math.ceil((STOP_AT - s.ms) / 60_000))} min left · ${clock(s.ms)}` : `Recording · ${clock(s.ms)}`;
-    case "paused": return s.interrupted ? "Paused by a call" : `Paused · ${clock(s.ms)}`;
+    case "paused": return s.interrupted ? "Recording interrupted" : `Paused · ${clock(s.ms)}`;
+    case "unsaved": return `Recording not saved · ${clock(s.ms)}`;
     case "saving": return "Saving recording…";
     case "waiting": return "Transcribes when you're back online";
     case "uploading": return uploadingWords(s.pct);
@@ -209,7 +210,7 @@ export function NowRecordingBar({ placement }: { placement: "tabs" | "root" | "l
     if (placement !== "root") return;
     const w = was.current;
     const interrupted = !!snap.interrupted && snap.phase === "paused";
-    if (interrupted && !w.interrupted) { haptic("warning"); AccessibilityInfo.announceForAccessibility("Paused by a call"); }
+    if (interrupted && !w.interrupted) { haptic("warning"); AccessibilityInfo.announceForAccessibility("Recording interrupted"); }
     w.interrupted = interrupted;
     const late = snap.phase !== "idle" && snap.durationMs >= LAST_MINUTES_AT;
     if (late && !w.late) haptic("warning");
@@ -232,8 +233,8 @@ export function NowRecordingBar({ placement }: { placement: "tabs" | "root" | "l
   if (isItemPage(top, pathname, params.rec)) return null;
 
   const s = top.state;
-  const navy = s.k === "recording" || s.k === "paused";
-  const amber = s.k === "paused" || (s.k === "recording" && s.ms >= LAST_MINUTES_AT);
+  const navy = s.k === "recording" || s.k === "paused" || s.k === "unsaved";
+  const amber = s.k === "paused" || s.k === "unsaved" || (s.k === "recording" && s.ms >= LAST_MINUTES_AT);
   const more = ranked.length - 1;
   const open = () => {
     tap();
@@ -276,7 +277,7 @@ export function NowRecordingBar({ placement }: { placement: "tabs" | "root" | "l
                 ))}
               </View>
             </>
-          ) : s.k === "paused" ? <View style={[st.dot, { backgroundColor: colors.amberOnNavy }]} />
+          ) : s.k === "paused" || s.k === "unsaved" ? <View style={[st.dot, { backgroundColor: colors.amberOnNavy }]} />
             : s.k === "ready" || s.k === "needs" ? <Icon name="tickFill" size={24} color={colors.ok} />
             : s.k === "failed" ? <Icon name="info" size={22} color={colors.danger} />
             : s.k === "waiting" ? <Icon name="download" size={22} color={colors.warnFg} />
@@ -303,6 +304,10 @@ export function NowRecordingBar({ placement }: { placement: "tabs" | "root" | "l
             <Icon name="stop" size={15} color="#fff" />
           </Pressable>
         </>
+      ) : s.k === "unsaved" ? (
+        <Pressable onPress={stop} style={st.pill} accessibilityRole="button" accessibilityLabel="Retry save">
+          <Text style={st.pillText}>Retry save</Text>
+        </Pressable>
       ) : s.k === "failed" ? (
         <Pressable onPress={() => tryAgain(s.recId)} style={st.pill} accessibilityRole="button" accessibilityLabel="Try again">
           <Text style={st.pillText}>Try again</Text>
@@ -317,7 +322,7 @@ export function NowRecordingBar({ placement }: { placement: "tabs" | "root" | "l
 
   return (
     <View style={placement === "root" ? [st.dock, { paddingBottom: insets.bottom + 8 }] : placement === "launcher" ? null : st.above}>
-      {tip && live ? (
+      {tip && live && s.k === "recording" ? (
         <View style={st.tip}>
           <Text style={st.tipText}>You can leave this screen — recording keeps going. Tap this bar to come back.</Text>
           <Pressable onPress={closeTip} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close the tip"><Icon name="x" size={16} color="#fff" /></Pressable>

@@ -12,6 +12,34 @@ test.beforeEach(async ({ context }) => { await countRecorders(context); });
 
 const bar = (page) => page.getByTestId('now-recording-bar').last();
 
+test('all four Dictation choices fit a small phone, including Subjective', async ({ page, api }) => {
+  scribeServer(api);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/scribe');
+  await page.getByLabel(/^Note: .+\. Change$/).click();
+  const choices = page.getByRole('radio', { name: /^Dictation HPI, / });
+  await expect(choices).toHaveCount(4);
+  await shot(page, 'scribe-choices-320');
+  for (const choice of await choices.all()) {
+    const text = choice.locator('div').first();
+    await expect(text).toBeVisible();
+    const size = await text.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const button = el.closest('[role="radio"]').getBoundingClientRect();
+      return {
+        label: el.textContent,
+        fits: el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1
+          && box.left >= button.left - 1 && box.right <= button.right + 1,
+        hit: button.width >= 44 && button.height >= 44,
+      };
+    });
+    expect.soft(size.fits, size.label).toBe(true);
+    expect.soft(size.hit, size.label).toBe(true);
+  }
+  await page.getByLabel('Dictation HPI, SOAP Subjective Only', { exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'SOAP Subjective Only', exact: true })).toBeChecked();
+});
+
 test('the bar follows a recording to the Assistant tab, above the tab bar, and ends at "Transcript ready · Review"', async ({ page, api }) => {
   scribeServer(api, { delayMs: 1500 });
   await page.goto('/scribe');
@@ -199,8 +227,8 @@ test('transcript first: Stop, then Uploading and Transcribing, the transcript to
   await expect(page.getByLabel('The note')).toHaveValue(HPI);
   const asked = api.calls('/generate-hpi-encounter')[0].body;
   expect(asked).toMatchObject({ patientAge: '4 years', patientGender: 'Female', setting: 'outpatient', model: 'litellm/a' });
-  // The note with its tools: model, Read, Handout, Nextcloud, Share; checks, Don't miss, billing codes.
-  for (const tool of ['Read', 'Handout', 'Nextcloud', 'Share']) await expect(page.getByLabel(tool, { exact: true })).toBeVisible();
+  // The note with its tools: model, Read, Handout, Hearth, Share; checks, Don't miss, billing codes.
+  for (const tool of ['Read', 'Handout', 'Hearth', 'Share']) await expect(page.getByLabel(tool, { exact: true })).toBeVisible();
   await expect(page.getByText('gpt-4.1', { exact: true })).toBeVisible();
   await expect(page.getByText('2 things to check')).toBeVisible();
   await expect(page.getByText('• Mastoid tenderness')).toBeVisible();
@@ -297,6 +325,53 @@ test('a label someone already has: an automatic one gets its seconds; a typed on
   expect(api.calls('/encounters/saved').filter((c) => c.method === 'POST' && c.body.label.startsWith('Bed 4')).map((c) => c.body.label)).toEqual(['Bed 4']);
 });
 
+test('empty answer retains the transcript with one clear retry action', async ({ page, api }) => {
+  scribeServer(api);
+  let retried=false;
+  api.on('/generate-hpi-encounter', ()=>retried ? {success:true,hpi:'New HPI.'} : {success:true,hpi:''});
+  await page.goto('/scribe');
+  await page.getByLabel('Paste or type', {exact:true}).click();
+  const words=page.getByLabel('Transcript', {exact:true});
+  await words.fill('The text must stay here.');
+  await page.getByLabel('Write the HPI', {exact:true}).click();
+  await expect(page.getByText('No note was returned. Your draft is still here.', {exact:true})).toBeVisible();
+  await expect(words).toHaveValue('The text must stay here.');
+  const retry=page.getByLabel('Try again', {exact:true});
+  await expect(retry).toHaveCount(1);
+  await expect(page.getByLabel('Write the HPI', {exact:true})).toHaveCount(0);
+  await shot(page,'scribe-retry-writing');
+  retried=true;
+  await retry.click();
+  await expect(page.getByLabel('The note')).toHaveValue('New HPI.');
+  expect(api.calls('/generate-hpi-encounter')[1].body.transcript).toBe('The text must stay here.');
+});
+
+test('Save now reports a rejected encounter and confirms only a successful retry', async ({ page, api }) => {
+  scribeServer(api);
+  let accept = false;
+  api.on('/encounters/saved', () => accept
+    ? { success: true, id: 920 }
+    : { __raw: { status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Could not save' }) } }, 'POST');
+  await page.goto('/scribe');
+  await page.getByLabel('Paste or type', { exact: true }).click();
+  const transcript = page.getByLabel('Transcript', { exact: true });
+  await transcript.fill('A short synthetic entry for the save check.');
+  await expect(page.getByText(/^Encounter HPI · Not saved$/)).toBeVisible();
+  const save = async () => {
+    await page.getByLabel('More', { exact: true }).click();
+    await page.getByLabel('Save now', { exact: true }).click();
+  };
+  await save();
+  await expect(page.getByText('Save failed. Keep this note open and try again.', { exact: true })).toBeVisible({ timeout: 5000 });
+  await expect(page.getByText('Saved', { exact: true })).toHaveCount(0);
+  await expect(transcript).toHaveValue('A short synthetic entry for the save check.');
+  await shot(page, 'scribe-save-refused');
+  accept = true;
+  await save();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Encounter HPI · Saved /)).toBeVisible();
+});
+
 test('changed elsewhere: a version conflict leaves the note on the phone, with Load latest and Copy my version', async ({ page, api }) => {
   scribeServer(api);
   api.on('/generate-hpi-encounter', { success: true, hpi: HPI });
@@ -311,6 +386,12 @@ test('changed elsewhere: a version conflict leaves the note on the phone, with L
   await page.getByLabel('Write the HPI', { exact: true }).click();
   await expect(page.getByText('Someone else changed this encounter. Load it again to see the latest.')).toBeVisible();
   await expect(page.getByText(/^Encounter HPI · Changed elsewhere$/)).toBeVisible();
+  const previous = saves;
+  await page.getByLabel('More', { exact: true }).click();
+  await page.getByLabel('Save now', { exact: true }).click();
+  await expect(page.getByText('This note changed elsewhere. Review it before saving.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Saved', { exact: true })).toHaveCount(0);
+  expect(saves).toBe(previous);
   await shot(page, 'conflict-banner');
   await page.getByLabel('Load latest', { exact: true }).click();
   await expect(page.getByLabel('The note')).toHaveValue('The website\'s HPI.');
@@ -485,6 +566,104 @@ test('the first 30 rows, then Show all', async ({ page, api }) => {
   await expect(page.getByText('Patient 34', { exact: true })).toBeAttached();
 });
 
+test('a narrow Sick Visit launcher fits and the clinician can select the complaint while the page opens', async ({ page, api }) => {
+  scribeServer(api);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/scribe');
+  await chooseNote(page, 'Sick Visit');
+  const paste = page.getByLabel('Paste or type', { exact: true });
+  for (const item of [page.getByLabel(/^Note: .+\. Change$/), page.getByLabel(/^Switch to /), page.getByTestId('capture'), paste]) {
+    await expect(item).toBeVisible();
+    const shape = await item.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const overflow = [...el.querySelectorAll('div')].some((n) => n.textContent && !n.querySelector('div')
+        && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1));
+      return { overflow, fits: rect.left >= 0 && rect.right <= innerWidth && rect.height >= 44 };
+    });
+    expect.soft(shape).toEqual({ overflow: false, fits: true });
+  }
+  await shot(page, 'sick-launcher-320');
+  await paste.click();
+  const complaint = page.getByTestId('chief-complaint');
+  await complaint.click();
+  await page.keyboard.type('ear pain');
+  await expect(complaint).toBeFocused();
+  await expect(complaint).toHaveValue('ear pain');
+  await expect(page.getByTestId('encounter-transcript')).toHaveValue('');
+  await shot(page, 'sick-complaint-320');
+});
+
+test('Sick Visit keeps the findings button still and closes patient entry before writing', async ({ page, api }) => {
+  scribeServer(api);
+  api.on('/sick-visit/note', () => ({ success: true, note: 'Example visit.' }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/scribe');
+  await chooseNote(page, 'Sick Visit');
+  const action = name => page.getByLabel(name, { exact: true });
+  await action('Paste or type').click();
+  await page.getByTestId('encounter-transcript').fill('Sample visit, fictional patient.');
+  const cc = page.getByTestId('chief-complaint');
+  await cc.click();
+  const update = action('Update ROS/PE');
+  const separation = async () => (await update.boundingBox()).y - (await cc.boundingBox()).y;
+  const before = await separation();
+  await cc.fill('cough');
+  await expect(cc).toHaveValue('cough');
+  expect(Math.abs(await separation() - before)).toBeLessThan(2);
+  await expect(action('Patient label')).toHaveAttribute('placeholder', 'Patient label (optional)');
+  await expect(action('Write the sick visit note')).toHaveCount(0);
+  await action('Done editing').click();
+  await expect(cc).not.toBeFocused();
+  await expect(action('Write the sick visit note')).toBeEnabled();
+  await update.click();
+  await expect(page.getByText('Updated ROS/PE. Existing findings kept.')).toBeVisible();
+  expect(api.calls('/sick-visit/note')).toHaveLength(0);
+  await action('Write the sick visit note').click();
+  await expect(action('The note')).toHaveValue('Example visit.');
+  expect(api.calls('/sick-visit/note')).toHaveLength(1);
+});
+
+test('Sick Visit preserves recorded findings when the complaint changes and when filling blanks', async ({ page, api }) => {
+  scribeServer(api);
+  api.on('/sick-visit/note', () => ({ success: true, note: 'Example visit.' }));
+  await page.goto('/scribe');
+  await chooseNote(page, 'Sick Visit');
+  await page.getByLabel('Paste or type', { exact: true }).click();
+  await page.getByLabel('Encounter Recording / Dictation', { exact: true }).fill('Sample visit, fictional patient.');
+  const cc = page.getByLabel('Chief complaint', { exact: true });
+  const action = name => page.getByLabel(name, { exact: true });
+  await cc.fill('ear pain');
+  await action('Update ROS/PE').click();
+  await action('Ears: Abnormal').click();
+  await action('Ears finding').fill('left ear finding');
+  await action('General Appearance: Not examined').click();
+  await action('Constitutional: Abnormal').click();
+  await action('Constitutional finding').fill('fever');
+  await cc.fill('abdominal pain');
+  await action('Update ROS/PE').click();
+  await expect(action('Ears finding')).toHaveValue('left ear finding');
+  await expect(action('Constitutional finding')).toHaveValue('fever');
+  await action('WNL for blanks').click();
+  await action('Normal for blanks').click();
+  await expect(action('Ears finding')).toHaveValue('left ear finding');
+  await action('Clear physical examination').click();
+  await page.getByTestId('confirm-cancel').click();
+  await expect(action('Ears finding')).toHaveValue('left ear finding');
+  await action('Write the sick visit note').click();
+  await expect(page.getByLabel('The note')).toHaveValue('Example visit.');
+  const sent = api.calls('/sick-visit/note')[0].body;
+  expect(sent.physicalExam).toContain('Ears: ABNORMAL — left ear finding');
+  expect(sent.physicalExam).toContain('General Appearance: Not examined');
+  expect(sent.physicalExam).not.toContain('Ears: NORMAL');
+  expect(sent.ros).toContain('Constitutional: ABNORMAL — fever');
+  await shot(page, 'sick-visit-preserved');
+  await page.getByText('Transcript and patient details', { exact: true }).click();
+  await action('Clear physical examination').click();
+  await page.getByTestId('confirm-ok').click();
+  await expect(action('Ears finding')).toHaveCount(0);
+  await expect(action('Constitutional finding')).toHaveValue('fever');
+});
+
 test('Sick Visit: Update ROS/PE, the systems and diagnoses go with the note', async ({ page, api }) => {
   scribeServer(api);
   api.on('/sick-visit/note', ({ body }) => ({ success: true, note: `Sick visit note for ${body.chiefComplaint}.` }));
@@ -494,10 +673,10 @@ test('Sick Visit: Update ROS/PE, the systems and diagnoses go with the note', as
   await page.getByLabel('Encounter Recording / Dictation', { exact: true }).fill('Fever for two days, pulling at the left ear.');
   await page.getByLabel('Chief complaint', { exact: true }).fill('fever and ear pain');
   await page.getByLabel('Update ROS/PE', { exact: true }).click();
-  await expect(page.getByText('ROS/PE for: fever and ear pain')).toBeVisible();
+  await expect(page.getByText('Updated ROS/PE. Existing findings kept.')).toBeVisible();
   await expect(page.getByText('Review of Systems', { exact: true })).toBeVisible();
-  await page.getByLabel('All WNL', { exact: true }).click();
-  await page.getByLabel('All Normal', { exact: true }).click();
+  await page.getByLabel('WNL for blanks', { exact: true }).click();
+  await page.getByLabel('Normal for blanks', { exact: true }).click();
   await shot(page, 'sick-visit');
   await page.getByLabel('Write the sick visit note', { exact: true }).click();
   await expect(page.getByLabel('The note')).toHaveValue('Sick visit note for fever and ear pain.');
@@ -532,6 +711,103 @@ test('Well Visit: By Visit Age, Milestones, Lincoln, SSHADESS from 12 years, and
   expect(api.calls('/well-visit/note')[0].body).toMatchObject({ patientAge: '12 years', noteStyle: 'short', transcript: 'Doing well at school.' });
 });
 
+test('ED reopened on the phone shows the consolidated text under Final note', async ({ page, api }) => {
+  scribeServer(api);
+  const stages=[1,2].map(n=>({transcript:'Test words '+n, note:'Stage '+n+' only.', dontMiss:[],model:'',generatedAt:ago(1)}));
+  api.on('/encounters/saved/956', {success:true,encounter:{id:956,version:4,label:'Example',enc_type:'ed',status:'final',
+    transcript:'Test words',generated_note:'Both stages together.',updated_at:ago(1),created_at:ago(2),
+    partial_data:JSON.stringify({stage:2,stages,finalized:true,finalNote:'Both stages together.'})}}, 'GET');
+  await page.goto('/scribe/enc-956');
+  await expect(page.getByLabel('The note')).toHaveValue('Both stages together.');
+  await expect(page.getByLabel('The note')).not.toBeEditable();
+  await expect(page.getByTestId('note-text')).toBeInViewport({ratio:0.6});
+  await expect(page.getByLabel('Stage 2 note',{exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('Copy note',{exact:true})).toBeVisible();
+  await shot(page,'ed-restored-final');
+  await page.getByText('Review stage drafts and dictation',{exact:true}).click();
+  await expect(page.getByLabel('Stage 2 note',{exact:true})).toHaveValue('Stage 2 only.');
+  await expect(page.getByLabel('Stage 2 note',{exact:true})).not.toBeEditable();
+  await expect(page.getByText('Test words 1',{exact:true})).toBeVisible();
+  await expect(page.getByText('Test words 2',{exact:true})).toBeVisible();
+  await expect(page.getByTestId('encounter-transcript')).toHaveCount(0);
+  await expect(page.getByTestId('recorder-card')).toHaveCount(0);
+  await expect(page.getByLabel('Undo',{exact:true})).toHaveCount(0);
+  await expect(page.locator('textarea:read-write')).toHaveCount(0);
+  await page.getByText('Review stage drafts and dictation',{exact:true}).click();
+  await expect(page.getByLabel('Stage 2 note',{exact:true})).toHaveCount(0);
+  expect(api.calls('/encounters/saved').filter((c)=>c.method==='POST')).toHaveLength(0);
+});
+
+test('ED label conflict after finalizing permits a rename and keeps all clinical text locked', async ({ page, api }) => {
+  scribeServer(api);
+  api.on('/encounters/saved', ({ body }) => body.label==='New label'
+    ? {success:true,id:965,version:1}
+    : {__raw:{status:409,contentType:'application/json',body:JSON.stringify({error:'An encounter with this label already exists.'})}}, 'POST');
+  api.on('/ed-encounters/generate', {success:true,note:'Example stage'});
+  api.on('/ed-encounters/finalize', {success:true,finalNote:'Example final'});
+  await page.goto('/scribe');
+  await chooseNote(page,'ED Encounter');
+  await page.getByLabel('Paste or type',{exact:true}).click();
+  await page.getByLabel('Patient label',{exact:true}).fill('Taken');
+  await page.getByLabel('Chief complaint',{exact:true}).fill('example');
+  await page.getByLabel('Stage 1 Recording / Dictation',{exact:true}).fill('first words');
+  await page.getByLabel('Write the stage 1 note',{exact:true}).click();
+  await page.getByLabel('Save & Done (with MDM)',{exact:true}).click();
+  await expect(page.getByText('Choose another patient label',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('The note')).toHaveValue('Example final');
+  await expect(page.getByLabel('The note')).not.toBeEditable();
+  const rename=page.getByLabel('Patient label',{exact:true});
+  await rename.fill('New');
+  await rename.fill('New label');
+  await expect.poll(()=>api.calls('/encounters/saved').filter(c=>c.method==='POST' && c.body.label==='New label').length).toBe(1);
+  await expect(rename).toHaveCount(0);
+  const posted=api.calls('/encounters/saved').filter(c=>c.method==='POST').at(-1).body;
+  expect(posted).toMatchObject({label:'New label',status:'final',generated_note:'Example final'});
+  expect(api.calls('/ed-encounters/finalize')).toHaveLength(1);
+});
+
+test('ED applies the last edit before finalizing and retries only the rejected save', async ({ page, api }) => {
+  scribeServer(api);
+  let accept = false;
+  api.on('/encounters/saved', ({ body }) => body.status !== 'final' || accept
+    ? { success:true, id:900, version:(body.expected_version || 0)+1 }
+    : { __raw: { status:500, contentType:'application/json', body:JSON.stringify({error:'Test rejection'}) } }, 'POST');
+  api.on('/ed-encounters/generate', ({body}) => ({success:true,note:'Stage note for '+body.transcript}));
+  api.on('/ed-encounters/finalize', {success:true,finalNote:'Final text retained.'});
+  await page.goto('/scribe');
+  await chooseNote(page, 'ED Encounter');
+  await page.getByLabel('Paste or type', {exact:true}).click();
+  await page.getByLabel('Chief complaint', {exact:true}).fill('test');
+  const words = page.getByLabel('Stage 1 Recording / Dictation', {exact:true});
+  await words.fill('First draft');
+  const write = page.getByLabel('Write the stage 1 note', {exact:true});
+  const done = page.getByLabel('Save & Done (with MDM)', {exact:true});
+  await write.click();
+  await expect(done).toBeVisible();
+  await words.fill('Updated dictation');
+  await expect(done).toHaveCount(0);
+  await expect(page.getByLabel('Add more (next stage)', {exact:true})).toHaveCount(0);
+  await write.click();
+  await expect(page.getByLabel('Stage 1 note', {exact:true})).toHaveValue('Stage note for Updated dictation');
+  await done.click();
+  await expect(page.getByText('Final note not saved. Keep it open and retry the save.', {exact:true})).toBeVisible();
+  await expect(page.getByText('Encounter finalized and saved.', {exact:true})).toHaveCount(0);
+  await expect(page.getByLabel('The note')).toHaveValue('Final text retained.');
+  const retry=page.getByLabel('Retry save', {exact:true});
+  await expect(retry).toBeVisible();
+  const warning=await page.getByText('Final note not saved. Keep it open and retry the save.', {exact:true}).boundingBox();
+  const action=await retry.boundingBox();
+  expect(warning.y+warning.height+13).toBeLessThan(action.y);
+  await shot(page,'ed-needs-retry');
+  accept=true;
+  await retry.click();
+  await expect(page.getByText('Saved', {exact:true})).toBeVisible();
+  await expect(retry).toHaveCount(0);
+  expect(api.calls('/ed-encounters/finalize')).toHaveLength(1);
+  const saved=api.calls('/encounters/saved').filter(c=>c.method==='POST').at(-1).body;
+  expect(saved).toMatchObject({id:900,status:'final',partial_data:{finalNote:'Final text retained.',stages:[{transcript:'Updated dictation'}]}});
+});
+
 test('ED Encounter: two stages — Add more starts Listen In — then Save & Done with the MDM, and the final note locks', async ({ page, api }) => {
   scribeServer(api, { transcript: 'Abdominal pain since this morning, vomited twice.' });
   api.on('/ed-encounters/generate', ({ body }) => ({ success: true, note: `Stage ${body.stage} note`, dontMiss: [{ point: 'Intussusception', why: 'Age and colicky pain' }], model: 'm' }));
@@ -555,6 +831,8 @@ test('ED Encounter: two stages — Add more starts Listen In — then Save & Don
   await page.waitForTimeout(1000);
   await page.getByLabel('Stop and transcribe', { exact: true }).last().click();
   await expect(page.getByLabel('Stage 2 Recording / Dictation')).toHaveValue(/vomited twice/);
+  await expect(page.getByLabel('Save & Done (with MDM)', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Add more (next stage)', { exact: true })).toHaveCount(0);
   await page.getByLabel('Write the stage 2 note', { exact: true }).click();
   await expect(page.getByLabel('Stage 2 note', { exact: true })).toHaveValue('Stage 2 note');
   const second = api.calls('/ed-encounters/generate')[1].body;
@@ -567,6 +845,8 @@ test('ED Encounter: two stages — Add more starts Listen In — then Save & Don
   // Locked: no Refine, the stages read-only, Copy note only.
   await expect(page.getByLabel('Copy note', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Refine', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Stage 1 note', { exact: true })).toHaveCount(0);
+  await page.getByText('Review stage drafts and dictation',{exact:true}).click();
   await expect(page.getByLabel('Stage 1 note', { exact: true })).not.toBeEditable();
   await expect.poll(() => api.calls('/encounters/saved').filter((c) => c.method === 'POST' && c.body.status === 'final').length).toBeGreaterThan(0);
   const saved = api.calls('/encounters/saved').filter((c) => c.method === 'POST' && c.body.status === 'final').at(-1).body;

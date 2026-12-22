@@ -13,7 +13,8 @@ import { useSyncExternalStore } from "react";
 import { setBusy } from "./busy";
 import { type Kind, type NoteType, type Target } from "./recordings";
 
-export type RecorderPhase = "idle" | "recording" | "paused" | "finishing";
+// "unsaved" means the microphone has closed but moving its file into the queue failed.
+export type RecorderPhase = "idle" | "recording" | "paused" | "finishing" | "unsaved";
 
 export type RecorderSnapshot = {
   phase: RecorderPhase;

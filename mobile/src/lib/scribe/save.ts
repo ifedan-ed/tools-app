@@ -1,9 +1,9 @@
 // Saving a Scribe note to the website's saved encounters (POST
 // /api/encounters/saved), so it is the same list on both and the website's
-// tab of the same type loads it. There is no Save button to press: a draft
+// tab of the same type loads it. Saving is automatic. A draft
 // goes to the server when its transcript arrives; after Write, Refine,
 // Shorter, Undo and Redo; 2 seconds after the last edit; and when its page is
-// left (⋯ › Save now remains, for reassurance). Every save of one note sends
+// left with unsaved edits. Every save of one note sends
 // the same idempotency key (a retry never makes a second encounter) and, once
 // it exists, the version last seen (expected_version), so a save over someone
 // else's newer change is refused rather than overwriting it.
@@ -71,7 +71,10 @@ function saveContent(d: Draft): { transcript: string; note: string; status?: str
   if (d.type === "ed") {
     const ed = d.details?.ed || {};
     const stages = ed.stages || [];
-    if (ed.finalized && ed.finalNote) return { transcript: finalTranscript(stages), note: composeFinalNoteForSave(ed.finalNote, ed.mdm || null), status: "final" };
+    if (ed.finalized) return {
+      transcript: stages.length ? finalTranscript(stages) : d.transcript,
+      note: composeFinalNoteForSave(ed.finalNote || d.note, ed.mdm || null), status: "final",
+    };
     if (stages.length) return { transcript: draftTranscript(stages), note: stages[stages.length - 1].note || "", status: "draft" };
     return { transcript: d.transcript, note: "", status: "draft" };
   }
@@ -127,10 +130,18 @@ export function fromEncounter(e: EncounterFull): Partial<Draft> {
     }
     case "ed": {
       const stages = Array.isArray(pd.stages) ? pd.stages : [];
-      fields.details = { ed: { stage: Number(pd.stage) || stages.length || 1, stages, finalized: !!pd.finalized, finalNote: pd.finalNote || null, mdm: pd.mdm || null } };
+      // The visible text is also the source of Copy, Share and the
+      // handout. Never substitute one stage for the consolidated note.
+      const finalized = pd.finalized === true || e.status === "final";
+      const separate = typeof pd.finalNote === "string" && !!pd.finalNote.trim();
+      const finalNote = separate ? pd.finalNote : (finalized ? e.generated_note || "" : null);
+      // Older records may only have the already-composed note. Avoid
+      // appending the MDM a second time on the next save.
+      const mdm = finalized && !separate ? null : pd.mdm || null;
+      fields.details = { ed: { stage: Number(pd.stage) || stages.length || 1, stages, finalized, finalNote, mdm } };
       // The stage being recorded: what the app kept, or (as the website loads one) the transcript of an encounter with no stage yet.
       fields.transcript = typeof pd.pending === "string" ? pd.pending : stages.length ? "" : e.transcript || "";
-      fields.note = stages.length ? stages[stages.length - 1].note || "" : "";
+      fields.note = finalized ? finalNote || "" : (stages.length ? stages[stages.length - 1].note || "" : e.generated_note || "");
       break;
     }
     case "hospital": case "chart": {
@@ -165,7 +176,24 @@ export function whenSaved(fn: (() => void) | null) {
   onSaved = fn;
 }
 
-const worthSaving = (d: Draft) => !isEmpty(d) && (!!d.transcript.trim() || !!d.note.trim() || !!d.clinicianNotes?.trim() || !!d.encounterId || d.type === "hospital" || d.type === "chart" || d.type === "ed");
+// An exam or assessment can come before the first dictated word. Default
+// row lists, visit ages and style selections on their own are not findings.
+function hasVisitEntries(d: Draft): boolean {
+  if (d.type !== "sickvisit" && d.type !== "wellvisit") return false;
+  const visit = d.type === "sickvisit" ? d.details.sick : d.details.well;
+  const filled = (value: unknown) => typeof value === "string" && !!value.trim();
+  if (d.type === "sickvisit" && filled(d.patient.cc)) return true;
+  if (!visit) return false;
+  return !!visit.dx?.length || [visit.vitals, visit.screenings, visit.vaccines, visit.shadessAssessment].some(filled)
+    || [visit.rosData, visit.peData].some((rows) => rows && Object.values(rows).some(filled));
+}
+
+const worthSaving = (d: Draft) => !isEmpty(d) && (!!d.transcript.trim() || !!d.note.trim() || !!d.clinicianNotes?.trim() || !!d.encounterId || d.type === "hospital" || d.type === "chart" || d.type === "ed" || hasVisitEntries(d));
+
+/** A completed request can still leave changes on the phone. */
+export function saveConfirmed(d: Draft): boolean {
+  return d.saveState === "saved" && !!d.encounterId && !!d.savedAt && !d.dirty;
+}
 
 /** Saves a draft now (or, if a save of it is on its way, once more after it). */
 export function saveNow(id: string): Promise<void> {
@@ -175,7 +203,9 @@ export function saveNow(id: string): Promise<void> {
   if (running) { again.add(id); return running; }
   const run = saveOnce(id).finally(() => {
     inFlight.delete(id);
-    if (again.delete(id)) saveNow(id);
+    // A clinician can tap Save after editing during autosave. The caller
+    // needs the outcome of that new text before it reports success or exits.
+    if (again.delete(id)) return saveNow(id);
   });
   inFlight.set(id, run);
   return run;
@@ -190,14 +220,18 @@ export function saveSoon(id: string) {
 
 async function saveOnce(id: string): Promise<void> {
   const d = getDraft(id);
-  if (!d || !worthSaving(d) || d.saveState === "conflict") return;
+  if (!d || !worthSaving(d) || d.saveState === "conflict" || saveConfirmed(d)) return;
   if (!isOnline()) { updateDraft(id, { saveState: "offline" }); return; }
   // Only an edit made while the save is on its way leaves the draft with something unsent — not the
   // save's own bookkeeping (saveState, the automatic label), which would have it save again every 2 s.
   const editsAtStart = d.edits || 0;
   let label = labelOf(d);
   updateDraft(id, { saveState: "saving", saveError: undefined });
-  const done = (r: { id: number; version?: number }, extra: Partial<Draft> = {}) => {
+  const done = (r: { id: number; version?: number; success?: boolean }, extra: Partial<Draft> = {}) => {
+    if (r?.success === false || !Number.isSafeInteger(Number(r?.id)) || !(Number(r.id) > 0) || (d.encounterId && Number(r.id) !== d.encounterId)) {
+      updateDraft(id, { saveState: "error", saveError: "The server did not confirm this save." });
+      return;
+    }
     updateDraft(id, (cur) => ({
       encounterId: Number(r.id), version: r.version ?? (cur.encounterId ? cur.version : 1),
       saveState: "saved", savedAt: Date.now(), saveError: undefined, labelTaken: undefined,
