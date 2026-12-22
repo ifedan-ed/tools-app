@@ -2,7 +2,7 @@
   "expo": {
     "name": "PedsHub Tools",
     "slug": "pedai",
-    "version": "1.0.3",
+    "version": "1.0.6",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -13,11 +13,36 @@
       "bundleIdentifier": "com.pedshub.tools",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "associatedDomains": [
+        "applinks:app.pedshub.com"
+      ]
     },
     "android": {
       "package": "com.pedshub.tools",
       "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "app.pedshub.com",
+              "path": "/qr"
+            },
+            {
+              "scheme": "https",
+              "host": "app.pedshub.com",
+              "path": "/qr/"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#2563eb",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -67,8 +92,16 @@
         "expo-image-picker",
         {
           "photosPermission": "PedsHub Tools opens the photos you choose to send with a question.",
-          "cameraPermission": "PedsHub Tools opens the camera when you take a photo to send with a question.",
+          "cameraPermission": "PedsHub Tools opens the camera when you take a photo to send with a question, or scan the code on a computer you are signing in to.",
           "microphonePermission": "PedsHub Tools records the visit, dictation or question you start, to write it down."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "PedsHub Tools opens the camera when you take a photo to send with a question, or scan the code on a computer you are signing in to.",
+          "microphonePermission": "PedsHub Tools records the visit, dictation or question you start, to write it down.",
+          "recordAudioAndroid": false
         }
       ],
       [

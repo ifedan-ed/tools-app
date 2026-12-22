@@ -21,6 +21,7 @@ import { initCrashReports, reportCaught } from "@/lib/crash";
 import { forgetAllAnswers } from "@/lib/chatStreams";
 import { clearSharedImages } from "@/lib/imageShare";
 import { clearLiveRecording } from "@/lib/liveRecording";
+import { useLinkAfterSignIn } from "@/lib/linkAfterSignIn";
 import { isOnline, onOnlineChange } from "@/lib/net";
 import { clear as clearOutbox, flush, onSynced } from "@/lib/outbox";
 import { clearRecordings, processRecordings } from "@/lib/recordings";
@@ -154,6 +155,8 @@ function RootNavigator() {
   const { ready: sessionRead, signedIn } = useSession();
   const restored = useCacheRestored();
   const ready = sessionRead && restored;
+  // A sign-in code opened from the phone's camera while signed out shows once signed in.
+  useLinkAfterSignIn(ready, signedIn);
   // A waiting update goes in on the way back to the app, from a tab's own page only.
   const pathname = usePathname();
   const here = useRef(pathname);

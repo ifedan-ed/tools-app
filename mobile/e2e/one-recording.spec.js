@@ -106,6 +106,7 @@ test('the Assistant\'s mic and Read aloud wait while a visit records; paused, a 
   await page.getByLabel('Paste or type', { exact: true }).click();
   await page.getByLabel('Encounter Recording / Dictation').fill('Fever for two days.');
   await page.getByLabel('Chief complaint', { exact: true }).fill('fever');
+  await page.getByLabel('Done editing', { exact: true }).click();
   await page.getByLabel('Write the sick visit note', { exact: true }).click();
   await page.getByLabel('Read', { exact: true }).click();
   await expect(page.getByText(WAIT, { exact: true })).toBeVisible();

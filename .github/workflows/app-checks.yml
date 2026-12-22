@@ -1,0 +1,116 @@
+# The phone app's tests, for a branch being worked on (never main: a store
+# build is made from it by phone-apps.yml). Nothing here is signed, uploaded
+# or published, and no secret is used.
+#
+#   tests   types, lint, the unit tests that need only the app's own files,
+#           and the browser tests of the screens; their pictures are kept as
+#           an artifact for 7 days
+#   native  the iPhone and Android projects as a store build would make them
+#           (expo prebuild), the permissions they ask for, and an Android
+#           debug build, so a new native module is known to compile
+#   older   this branch's screens on the packages and app config of main,
+#           what the newest store build was made from: the runtime version
+#           must come out as main's own, and the JavaScript must bundle, or an
+#           over-the-air update of these screens could not reach that build
+name: App checks
+
+on:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: mobile
+
+env:
+  EXPO_NO_TELEMETRY: "1"
+  SENTRY_DISABLE_AUTO_UPLOAD: "true"
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      # Expo's typed routes (.expo/types) are written by the export.
+      - run: npx expo export -p web
+      - run: npx tsc --noEmit
+      - run: npx expo lint
+      # The parity tests compare with the website's files, which this copy
+      # does not carry: they run in the app's own repository.
+      - name: Unit tests
+        run: |
+          files=$(grep -L "public['/]\|safe-update\|RELEASING\|docs/" tests/*.test.cjs)
+          node --test $files
+      - if: ${{ !cancelled() }}
+        run: npx playwright install --with-deps chromium
+      - if: ${{ !cancelled() }}
+        run: npx playwright test -c e2e
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: |
+            mobile/e2e/results-shots
+            mobile/e2e/results
+          retention-days: 7
+
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - name: Runtime versions
+        run: |
+          for p in ios android; do
+            echo "$p $(npx expo-updates fingerprint:generate --platform $p | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).hash))')"
+          done
+      - run: npx expo prebuild --platform all --no-install --clean
+      - name: What the app asks for
+        run: |
+          grep -A1 "UsageDescription\|CFBundleShortVersionString" ios/*/Info.plist
+          grep "uses-permission\|uses-feature" android/app/src/main/AndroidManifest.xml
+      - name: Android debug build
+        working-directory: mobile/android
+        run: ./gradlew app:assembleDebug -PreactNativeArchitectures=x86_64 --no-daemon --console=plain -q
+      - name: What the built app asks for
+        run: |
+          apk=$(ls android/app/build/outputs/apk/debug/*.apk)
+          $(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt dump badging "$apk" | grep "uses-permission\|uses-feature\|versionName"
+
+  older:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: The newest store build's packages and app config
+        run: git checkout origin/main -- package.json package-lock.json app.json app.config.js fingerprint.config.js plugins modules assets
+      - run: npm ci
+      - name: The runtime version is main's
+        run: |
+          runtime() { npx expo-updates fingerprint:generate --platform "$1" | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).hash))'; }
+          for p in ios android; do here=$(runtime $p); echo "$p $here"; echo "$here" >> "$RUNNER_TEMP/here"; done
+          git stash -q; git checkout -q origin/main
+          for p in ios android; do main=$(runtime $p); echo "main $p $main"; echo "$main" >> "$RUNNER_TEMP/main"; done
+          git checkout -q -; git stash pop -q
+          diff "$RUNNER_TEMP/here" "$RUNNER_TEMP/main"
+      - name: The JavaScript bundles without the packages it lacks
+        run: npx expo export -p ios -p android --output-dir "$RUNNER_TEMP/export"

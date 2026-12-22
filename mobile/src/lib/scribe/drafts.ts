@@ -197,6 +197,14 @@ export function draftsLoaded(): Promise<void> {
       items = [...all.filter((d) => keep(d, now) && !fresh.some((f) => f.id === d.id)).map((d) => {
         // A save cut off by the app closing is saved again.
         let next: Draft = d.saveState === "saving" ? { ...d, saveState: d.encounterId ? "saved" : "local" } : d;
+        // Earlier builds cached the last stage as the visible text of
+        // reopened ED finals. Repair that exact case on this device only.
+        const ed = next.type === "ed" ? next.details?.ed : undefined;
+        if (ed?.finalized && typeof ed.finalNote === "string" && ed.finalNote.trim() &&
+          next.note !== ed.finalNote && !next.dirty && next.note === ed.stages?.[ed.stages.length - 1]?.note) {
+          next = { ...next, note: ed.finalNote };
+          trimmed.add(next.id);
+        }
         if (next.history && (next.history.past.length || next.history.future.length) && !next.dirty && next.saveState === "saved"
           && now - next.updatedAt > KEEP_HISTORY_MS) {
           next = { ...next, history: { past: [], future: [] } };

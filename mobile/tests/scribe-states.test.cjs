@@ -48,6 +48,9 @@ describe('one state, the same words on the chip, the bar and the page', () => {
     assert.deepEqual(live('paused', { interrupted: true }).interrupted, true);
     assert.deepEqual(chip(live('paused')), { label: 'Paused', tone: 'attention' });
     assert.deepEqual(chip(live('finishing')), { label: 'Saving…', tone: 'working' });
+    assert.deepEqual(live('unsaved'), { k: 'unsaved', ms: 761_000 });
+    assert.deepEqual(chip(live('unsaved')), { label: 'Recording not saved', tone: 'attention' });
+    assert.equal(store.barRank(live('unsaved'), draft()), 0);
     // Another note's recording doesn't make this one live.
     assert.equal(store.stateOf(draft(), [], { ...IDLE, phase: 'recording', draftId: 'other' }, true).k, 'empty');
   });

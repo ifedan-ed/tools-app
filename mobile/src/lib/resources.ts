@@ -1,7 +1,7 @@
 // My Resources on the phone: making one (queued on the server, followed as a
 // job), modifying it, and the files it exports, fetched with this phone's
 // session and handed to the share sheet — open in PowerPoint, Word or a PDF
-// viewer, save to Files, send in a message — a share link, Nextcloud, delete.
+// viewer, save to Files, send in a message — a share link, Hearth, delete.
 import { Platform, Share } from "react-native";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
@@ -238,7 +238,7 @@ export function fixable(flags: SlideFlag[]): boolean {
   return flags.some((f) => f.kind !== "placeholder");
 }
 
-/** The rendered file into the owner's own Nextcloud: PowerPoint for a deck, Word for an article. */
+/** The rendered file into the owner's own Hearth: PowerPoint for a deck, Word for an article. */
 export function sendToNextcloud(resource: Pick<Resource, "id" | "kind">) {
   return api.post<{ path: string }>(`/my-resources/${resource.id}/to-nextcloud`, { format: resource.kind === "article" ? "docx" : "pptx" });
 }

@@ -50,10 +50,16 @@ const save = require('../src/lib/scribe/save.ts');
 
 // The recorder as RecorderProvider drives it, minus the microphone.
 const calls = [];
+let stopFailed = false;
 recorder.registerController({
   start: async () => true,
   pauseResume: () => {},
-  stop: async () => { calls.push('stop'); recorder.resetRecorderState(); return undefined; },
+  stop: async () => {
+    calls.push('stop');
+    if (stopFailed) recorder.pushRecorderState({ phase: 'unsaved' });
+    else recorder.resetRecorderState();
+    return undefined;
+  },
   discard: async () => { calls.push('discard'); recorder.resetRecorderState(); },
 });
 const recordFor = (draftId) => recorder.pushRecorderState({ phase: 'recording', kind: 'encounter', noteType: 'hpi', durationMs: 42_000, draftId, target: 'transcript' });
@@ -83,6 +89,16 @@ test('a note whose Stop is still saving: the save is let finish, and its recordi
   recorder.pushRecorderState({ phase: 'finishing', draftId: d.id, kind: 'encounter' });
   await store.forgetDraft(d.id);
   assert.deepEqual(calls, ['stop']);
+});
+
+test('explicit deletion while Stop fails also clears the closed recording for that encounter', async () => {
+  const d = drafts.newDraft('encounter');
+  recorder.pushRecorderState({ phase: 'finishing', draftId: d.id, kind: 'encounter' });
+  stopFailed = true;
+  try { await save.deleteEncounter(d.id); } finally { stopFailed = false; }
+  assert.deepEqual(calls, ['stop', 'discard']);
+  assert.equal(recorder.getRecorderSnapshot().phase, 'idle');
+  assert.equal(drafts.getDraft(d.id), undefined);
 });
 
 test('its recordings on the phone go with it: none comes back later as a note of its own', async () => {

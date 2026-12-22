@@ -32,6 +32,7 @@ export type Tone = "recording" | "attention" | "working" | "ready" | "failed" | 
 export type ItemState =
   | { k: "recording"; ms: number }
   | { k: "paused"; ms: number; interrupted: boolean }
+  | { k: "unsaved"; ms: number }
   | { k: "saving" }
   | { k: "waiting" }
   | { k: "uploading"; pct: number }
@@ -99,6 +100,7 @@ export function stateOf(d: Draft, recs: Recording[], snap: Pick<RecorderSnapshot
   if (snap.draftId === d.id && snap.phase !== "idle") {
     if (snap.phase === "recording") return { k: "recording", ms: snap.durationMs };
     if (snap.phase === "paused") return { k: "paused", ms: snap.durationMs, interrupted: !!snap.interrupted };
+    if (snap.phase === "unsaved") return { k: "unsaved", ms: snap.durationMs };
     return { k: "saving" };
   }
   const pending = recs.filter((r) => r.status !== "ready")
@@ -141,6 +143,7 @@ export function chipFor(s: ItemState): { label: string; tone: Tone } | null {
   switch (s.k) {
     case "recording": return { label: `Recording ${clock(s.ms)}`, tone: "recording" };
     case "paused": return { label: "Paused", tone: "attention" };
+    case "unsaved": return { label: "Recording not saved", tone: "attention" };
     case "saving": return { label: "Saving…", tone: "working" };
     case "waiting": return { label: "Waiting for signal", tone: "attention" };
     case "uploading": return { label: uploadingWords(s.pct), tone: "working" };
@@ -163,7 +166,7 @@ export function chipFor(s: ItemState): { label: string; tone: Tone } | null {
  * what is being sent, what waits for signal, what waits to be saved. Null: not in progress (the date groups). */
 export function progressRank(s: ItemState): number | null {
   switch (s.k) {
-    case "recording": case "paused": case "saving": return -1;
+    case "recording": case "paused": case "unsaved": case "saving": return -1;
     case "failed": case "conflict": return 0;
     case "needs": return 1;
     case "ready": return 2;
@@ -179,7 +182,7 @@ export function progressRank(s: ItemState): number | null {
  * complaint, Well Visit's age — first), one being transcribed, uploaded, or waiting for signal. */
 export function barRank(s: ItemState, d: Draft): number | null {
   switch (s.k) {
-    case "recording": case "paused": case "saving": return 0;
+    case "recording": case "paused": case "unsaved": case "saving": return 0;
     case "failed": return 1;
     case "needs": return !d.opened && !d.barDismissed ? 1.5 : null;
     case "ready": return !s.opened && !d.barDismissed ? 2 : null;
@@ -288,7 +291,9 @@ export async function forgetDraft(id: string): Promise<void> {
   const snap = getRecorderSnapshot();
   if (snap.draftId === id && snap.phase !== "idle") {
     if (snap.phase === "finishing") await stopRecording();
-    else await discardRecording();
+    // Stop can leave a closed file awaiting a retry. The user explicitly
+    // deleted this note. A recorder started for another note must stay on.
+    if (recordingFor(id)) await discardRecording();
   }
   await recordingsLoaded();
   for (const r of getRecordings()) if (r.draftId === id) await removeRecording(r.id);

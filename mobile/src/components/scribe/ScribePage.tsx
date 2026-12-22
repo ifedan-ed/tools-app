@@ -13,13 +13,13 @@
 // itself (lib/scribe/save.ts); ⋯ has Load saved…, New Patient, Use
 // transcript in another note, Write again, Save now, Share, Discard
 // recording and Delete encounter.
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, InteractionManager, Pressable, Share, StyleSheet, Text, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import { getRecordingPermissionsAsync } from "expo-audio";
 import { router, useIsFocused } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/lib/api";
 import { isOnline, useOnline } from "@/lib/net";
@@ -30,10 +30,10 @@ import { discardRecording, pauseResumeRecording, stopRecording } from "@/lib/rec
 import { removeRecording, retryRecording } from "@/lib/recordings";
 import { rescueRecording } from "@/lib/scribe/backups";
 import { recordFor } from "@/lib/scribe/capture";
-import { isEmpty, newDraft, updateDraft, type Draft, type Patient } from "@/lib/scribe/drafts";
+import { getDraft, isEmpty, newDraft, updateDraft, type Draft, type Patient } from "@/lib/scribe/drafts";
 import { notePage } from "@/lib/scribe/routes";
 import {
-  checkLatest, deleteEncounter, draftForEncounter, editDraft, loadLatest, saveNow, saveWords, whenSaved,
+  checkLatest, deleteEncounter, draftForEncounter, editDraft, loadLatest, saveConfirmed, saveNow, saveWords, whenSaved,
 } from "@/lib/scribe/save";
 import { forgetDraft, useScribeItem } from "@/lib/scribe/store";
 import {
@@ -44,6 +44,7 @@ import { Confirm } from "../Confirm";
 import { Header, HeaderButton } from "../Header";
 import { Icon, type IconName } from "../Icon";
 import { KeyboardScroll } from "../KeyboardRoom";
+import { useKeyboardShown } from "../RecordingPill";
 import { Sheet } from "../Sheet";
 import { Button, Empty, haptic, Loading, tap, useToast } from "../ui";
 import { ActionBar, BarButton, BarWaiting } from "./ActionBar";
@@ -62,7 +63,12 @@ import { useWellTab, WellPane } from "./types/well";
 const COPIED_MS = 1500;
 
 export function ScribePage({ id, focus }: { id: string; focus?: string }) {
-  const toast = useToast();
+  const show = useToast();
+  const { bottom } = useSafeAreaInsets();
+  // Keep the response above both the bottom tabs and the action it describes.
+  const toast = useCallback<ReturnType<typeof useToast>>((text, opts) => {
+    show(text, { ...opts, bottom: bottom + 154 });
+  }, [show, bottom]);
   const qc = useQueryClient();
   const online = useOnline();
   const features = useFeatures();
@@ -115,6 +121,11 @@ function Page({ item, focus, online, features, busy, toast }: {
   const model = chosenModel || models.data?.defaultModel || list[0]?.id || "";
   const patientRef = useRef<PatientInfoHandle>(null);
   const transcriptRef = useRef<TranscriptHandle>(null);
+  // A tap on another field while navigation finishes takes priority over autofocus.
+  const manualFocus = useRef(false);
+  const keepFocus = () => { manualFocus.current = true; };
+  const keyboardShown = useKeyboardShown();
+  const [patientEditing, setPatientEditing] = useState(false);
   const [menu, setMenu] = useState(false);
   const [refine, setRefine] = useState(false);
   const [handout, setHandout] = useState(false);
@@ -130,11 +141,13 @@ function Page({ item, focus, online, features, busy, toast }: {
   // Opened from the bar's "… needs a chief complaint": that field, once the page has come in.
   useEffect(() => {
     if (focus !== "need") return;
-    const task = InteractionManager.runAfterInteractions(() => setAskField((n) => n + 1));
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (!manualFocus.current) setAskField((n) => n + 1);
+    });
     return () => task.cancel();
   }, [focus]);
 
-  const live = s.k === "recording" || s.k === "paused";
+  const live = s.k === "recording" || s.k === "paused" || s.k === "unsaved";
   const processing = s.k === "saving" || s.k === "uploading" || s.k === "transcribing" || s.k === "waiting";
   const hasNote = !!d.note.trim();
   // A recording of this note still on its way (any of its microphones): Write again waits for its words.
@@ -146,6 +159,24 @@ function Page({ item, focus, online, features, busy, toast }: {
   const wellTab = useWellTab(id);
   const need = needOf(d);
   const saveText = saveWords(d, online);
+  const manualSave = async () => {
+    setMenu(false);
+    await saveNow(id);
+    // Saving also resolves when offline, rejected or in conflict. A second
+    // edit may already be waiting, so check the current draft after the await.
+    const current = getDraft(id);
+    if (!current) return;
+    if (saveConfirmed(current)) {
+      toast("Saved");
+    } else if (current.saveState === "conflict") {
+      toast("This note changed elsewhere. Review it before saving.", { error: true });
+    } else if (current.saveState === "error") {
+      toast("Save failed. Keep this note open and try again.", { error: true });
+    } else {
+      const state = saveWords(current, isOnline());
+      toast(state.text, { error: state.warn });
+    }
+  };
 
   // Looked at: "Transcript ready · Review" leaves the bar and the badge — only once the page is on
   // screen. The page stays mounted in the Scribe tab's stack while the person is on another tab (or the
@@ -158,7 +189,9 @@ function Page({ item, focus, online, features, busy, toast }: {
   // Paste or type: typing into the transcript once the page has finished coming in.
   useEffect(() => {
     if (focus !== "transcript") return;
-    const task = InteractionManager.runAfterInteractions(() => transcriptRef.current?.focus());
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (!manualFocus.current) transcriptRef.current?.focus();
+    });
     return () => task.cancel();
   }, [focus]);
   // A saved note opened: is the server's copy newer? Leaving the page: anything unsaved goes now.
@@ -181,7 +214,11 @@ function Page({ item, focus, online, features, busy, toast }: {
       const r = await writeDraft(id, { model });
       if (r === "queued") toast(isOnline() ? "Couldn't reach the server. It tries again by itself." : "Writes when you're back online");
       else if (r === "written") haptic("success");
-    } catch (e: any) { toast(e?.message || "The note couldn't be written", { error: true }); }
+    } catch {
+      // writeDraft puts the reason on this note. A second popup would
+      // repeat it and obscure the text needed to fix it.
+      if (!getDraft(id)?.writeError) toast("No note was returned. Review your draft and try again.", { error: true });
+    }
   };
   const copy = async () => {
     await Clipboard.setStringAsync((section.copyText ? section.copyText(d) : d.note).trim());
@@ -220,7 +257,7 @@ function Page({ item, focus, online, features, busy, toast }: {
   let bar: React.ReactNode;
   let hint: React.ReactNode = null;
   const sectionBar = section.actionBar && !live && !processing && s.k !== "failed"
-    ? section.actionBar({ draft: d, busy, online, write, copy, copied, refine: () => setRefine(true), toast, capture, model }) : null;
+    ? section.actionBar({ draft: d, busy, online, write, copy, copied, refine: () => setRefine(true), toast, capture, model, manualSave, recordingPending }) : null;
   if (sectionBar) {
     bar = sectionBar;
   } else if (s.k === "recording") {
@@ -228,6 +265,8 @@ function Page({ item, focus, online, features, busy, toast }: {
       <BarButton label="Pause" icon="pause" onPress={pauseResumeRecording} />
       <BarButton label="Stop" icon="stop" kind="navy" flex={2} onPress={stop} a11y="Stop and transcribe" />
     </>);
+  } else if (s.k === "unsaved") {
+    bar = <BarButton label="Retry save" icon="refresh" kind="primary" onPress={stop} />;
   } else if (s.k === "paused") {
     bar = (<>
       <BarButton label="Resume" icon="mic" kind="danger" onPress={pauseResumeRecording} />
@@ -248,10 +287,16 @@ function Page({ item, focus, online, features, busy, toast }: {
     // Kept for a connection. Online (the server couldn't be reached), it is tried again by itself every
     // minute and on coming back to the app — and Try again does it now.
     if (d.pendingWrite && online) hint = <Text style={st.hint}>Couldn&apos;t reach the server. It tries again by itself.</Text>;
-    bar = d.pendingWrite
+    // On a small screen the keyboard can put Write under the finger aiming for
+    // Update ROS/PE. Finish patient entry first. Recording controls stay available.
+    bar = keyboardShown && patientEditing && !d.pendingWrite && busy !== "write"
+      ? <BarButton key="end-entry" label="Done editing" icon="check" onPress={() => patientRef.current?.blur()} />
+      : d.pendingWrite
       ? online
         ? <BarButton label="Try again" icon="refresh" kind="primary" busy={busy === "write"} onPress={write} a11y={`${verb}: try again`} />
         : <BarButton label="Writes when online" icon="clock" disabled />
+      : d.writeError && online
+      ? <BarButton label="Try again" icon="refresh" kind="primary" busy={busy === "write"} disabled={!!need || recordingPending} onPress={write} />
       : <BarButton label={online ? verb : "Write when online"} icon="sparkles" kind="primary" busy={busy === "write"} disabled={!!need} onPress={write} a11y={online ? verb : `${verb} when online`} />;
   } else if (def.capture) {
     bar = <BarButton label={def.capture} icon="mic" kind="danger" onPress={capture} />;
@@ -270,13 +315,14 @@ function Page({ item, focus, online, features, busy, toast }: {
   };
   const patient = (
     <PatientInfo ref={patientRef} draft={d} saveText={saveText.text} onPatient={onPatient} onLabel={onLabel}
+      onFieldEditing={(editing) => { if (editing) keepFocus(); setPatientEditing(editing); }}
       onVariant={(v) => editDraft(id, { variant: v })} models={list} defaultModel={models.data?.defaultModel} model={chosenModel} onModel={setModel}
       onOpenTaken={openTaken} hideAge={section.hideAge} agePlaceholder={section.agePlaceholder}>
       {section.patientFields?.(ctx)}
     </PatientInfo>
   );
   const transcript = section.noTranscript ? null : (
-    <TranscriptCard ref={transcriptRef} draft={d} phase={live ? "recording" : processing ? "processing" : null} title={section.transcriptTitle}
+    <TranscriptCard ref={transcriptRef} draft={d} phase={s.k === "unsaved" ? "unsaved" : live ? "recording" : processing ? "processing" : null} title={section.transcriptTitle}
       onText={(t) => editDraft(id, { transcript: t })} onNotes={(t) => editDraft(id, { clinicianNotes: t })} />
   );
   const sections = section.body?.(ctx);
@@ -286,7 +332,7 @@ function Page({ item, focus, online, features, busy, toast }: {
     `${d.transcript.trim().split(/\s+/).filter(Boolean).length} words`].filter(Boolean).join(" · ");
 
   return (
-    <SafeAreaView edges={["top"]} style={st.screen}>
+    <SafeAreaView edges={["top"]} style={st.screen} onTouchStart={keepFocus}>
       <Header title={d.label.trim() || def.name} subtitle={`${section.subtitle?.(d) || def.name} · ${saveText.text}`} subtitleColor={saveText.warn ? colors.warnFg : undefined}
         onBack={() => (router.canGoBack() ? router.back() : router.replace("/scribe"))}
         right={<HeaderButton icon="more" label="More" onPress={() => { tap(); setMenu(true); }} />} />
@@ -303,12 +349,18 @@ function Page({ item, focus, online, features, busy, toast }: {
             </View>
           </View>
         ) : null}
-        {d.writeError ? <View style={st.writeError}><Text style={st.conflictText}>Couldn&apos;t write the note: {d.writeError}</Text><Button small kind="primary" icon="refresh" label="Try again" onPress={write} /></View> : null}
+        {d.writeError ? (
+          <View style={st.writeError}>
+            <Text accessibilityLiveRegion="assertive" style={st.conflictText}>
+              {d.writeError === "The note couldn't be written" ? "No note was returned. Your draft is still here." : d.writeError}
+            </Text>
+            {flipped && !need ? <Button small kind="primary" icon="refresh" label="Try again" disabled={recordingPending || !!busy} onPress={write} /> : null}
+          </View>
+        ) : null}
         {section.top?.(ctx)}
         {d.type === "wellvisit" ? <WellPane {...ctx} tab={wellTab} /> : null}
         {d.type === "wellvisit" && wellTab !== "note" ? null : flipped ? (
           <>
-            {section.beforeNote?.(ctx)}
             <NoteCard draft={d} title={section.noteTitle?.(d) || def.noteTitle} text={d.note} onText={(t) => editDraft(id, (cur) => withNote(cur, t))}
               onUndo={() => stepNote(id, "undo")} onRedo={() => stepNote(id, "redo")} features={features} onHandout={() => setHandout(true)} tools={tools} busy={busy}
               editable={section.noteEditable ? section.noteEditable(d) : true} />
@@ -316,13 +368,13 @@ function Page({ item, focus, online, features, busy, toast }: {
             <View style={sc.card}>
               <Pressable onPress={() => { tap(); setDetails((v) => !v); }} style={st.fold} accessibilityRole="button" accessibilityState={{ expanded: details }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={st.foldTitle}>{section.noTranscript ? "Patient details" : "Transcript and patient details"}</Text>
-                  <Text style={sc.meta} numberOfLines={2}>{summary}</Text>
+                  <Text style={st.foldTitle}>{section.review ? "Review stage drafts and dictation" : section.noTranscript ? "Patient details" : "Transcript and patient details"}</Text>
+                  <Text style={sc.meta} numberOfLines={2}>{section.review ? [d.label, d.patient.age, d.patient.gender, d.patient.cc].filter(Boolean).join(" · ") : summary}</Text>
                 </View>
                 <Icon name={details ? "up" : "down"} size={20} color={colors.subtle} />
               </Pressable>
             </View>
-            {details ? (
+            {details ? section.review ? section.review(ctx) : (
               <>
                 {recorder}
                 {patient}
@@ -348,7 +400,7 @@ function Page({ item, focus, online, features, busy, toast }: {
           <MenuRow icon="plus" label="New Patient" onPress={newPatient} />
           {d.transcript.trim() ? <MenuRow icon="note" label="Use transcript in another note" onPress={() => { setMenu(false); setAnother(true); }} /> : null}
           {hasNote && !need && !recordingPending ? <MenuRow icon="refresh" label="Write again" onPress={() => { setMenu(false); write(); }} /> : null}
-          {d.dirty || d.saveState !== "saved" ? <MenuRow icon="download" label={d.type === "ed" ? "Save draft" : "Save now"} onPress={async () => { setMenu(false); await saveNow(id); toast(online ? "Saved" : "Saves when you're back online"); }} /> : null}
+          {d.dirty || d.saveState !== "saved" ? <MenuRow icon="download" label={d.type === "ed" ? (d.details.ed?.finalized ? "Save final note" : "Save draft") : "Save now"} onPress={manualSave} /> : null}
           <MenuRow icon="share" label="Share" onPress={() => { setMenu(false); Share.share({ message: d.note || d.transcript }).catch(() => {}); }} />
           {live ? <MenuRow icon="trash" label="Discard recording" danger onPress={() => { setMenu(false); setConfirm("discard"); }} /> : null}
           <MenuRow icon="trash" label="Delete encounter" danger onPress={() => { setMenu(false); setConfirm("delete"); }} />

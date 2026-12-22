@@ -1,18 +1,19 @@
 // "Approve a sign-in": signing a computer's browser in to Tools from
 // this phone (lib/approveSignin.ts; tools-go docs/signin.md, "Signing in
-// with the phone"). The code is typed here, or arrives in the link the
-// website's QR holds (pedai://qr/<code>, opened by the phone's camera: the
-// app/(app)/qr/[code] route). The app reads what is asking (the browser and system,
+// with the phone"). The website's QR (pedai://qr/<code>) is scanned here
+// (QrScanner.tsx), or the code under it is typed, or it arrives in that link,
+// opened by the phone's own camera app (the app/(app)/qr/[code] route). The
+// screen, its words and its look are the PedsHub app's. The app reads what is asking (the browser and system,
 // its address, whether it is this phone's network) and the two words the
 // website shows, and the person taps Approve or Deny. Approved, that browser
 // is signed in to this account; this phone stays as it is.
 //
 // The words are the check against a page showing somebody else's code: if
 // they are not the words on the screen in front of you, deny. A code from a
-// link is read at once but never approved without the tap.
+// link or the camera is read at once but never approved without the tap.
 //
-// No camera scanner in the app: builds 9 and 10 have no camera module
-// (expo-camera), and this screen ships over the air.
+// Builds before 1.0.6 have no camera module (lib/qrCamera.ts): there this
+// screen has the typed code only.
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { router } from "expo-router";
@@ -21,14 +22,18 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Header } from "@/components/Header";
 import { Icon } from "@/components/Icon";
 import { KeyboardRoom } from "@/components/KeyboardRoom";
+import { QrScanner } from "@/components/QrScanner";
 import { Button, Card, haptic } from "@/components/ui";
 import { answerRequest, codeFrom, readRequest, shown, type SignInRequest } from "@/lib/approveSignin";
+import { qrCamera } from "@/lib/qrCamera";
 import { colors, gutter } from "@/lib/theme";
 
 export function ApproveSignIn({ linked }: { linked?: string }) {
   // A code from the QR's link is read as soon as the screen opens.
   const linkedCode = linked ? codeFrom(linked) : null;
   const [typed, setTyped] = useState(linked || "");
+  const [camera] = useState(qrCamera);
+  const [scanning, setScanning] = useState(false);
   const [code, setCode] = useState<string | null>(null);
   const [req, setReq] = useState<SignInRequest | null>(null);
   const [done, setDone] = useState<"approved" | "denied" | null>(null);
@@ -77,11 +82,22 @@ export function ApproveSignIn({ linked }: { linked?: string }) {
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14 }} keyboardShouldPersistTaps="handled">
           {error ? <Text style={st.error} accessibilityRole="alert" testID="approve-error">{error}</Text> : null}
 
-          {!req && !done && (
+          {!req && !done && scanning && camera && (
+            <QrScanner camera={camera} onCode={(c) => { setScanning(false); look(c); }} onCancel={() => setScanning(false)} />
+          )}
+
+          {!req && !done && !scanning && (
             <Card style={{ gap: 12 }}>
-              <Text style={st.label}>Code from the computer</Text>
+              {camera ? (
+                <>
+                  <Button kind="primary" icon="eye" label="Scan the QR code" lines={2} disabled={busy} onPress={() => { setError(""); setScanning(true); }} />
+                  <Text style={st.lead}>On the computer, choose “Sign in with your phone”. Scan its QR code, or type the code shown under it.</Text>
+                </>
+              ) : (
+                <Text style={st.label}>Code from the computer</Text>
+              )}
               <TextInput value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} autoComplete="off"
-                maxLength={12} placeholder="ABCD-2345" placeholderTextColor={colors.subtle} style={st.input}
+                maxLength={12} placeholder="ABCD-2345" placeholderTextColor={colors.subtle} style={st.input} maxFontSizeMultiplier={1.6}
                 accessibilityLabel="Code from the computer" testID="approve-code" returnKeyType="go" onSubmitEditing={() => look(typed)} />
               <Button kind="primary" label="Continue" busy={busy} disabled={!typed.trim()} onPress={() => look(typed)} />
             </Card>
@@ -131,7 +147,7 @@ function Row({ label, value }: { label: string; value: string }) {
 const st = StyleSheet.create({
   label: { color: colors.text, fontSize: 15, fontWeight: "700" },
   lead: { color: colors.text, fontSize: 15.5, lineHeight: 22, textAlign: "center" },
-  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, height: 52, fontSize: 20, letterSpacing: 3, textAlign: "center", color: colors.text, backgroundColor: colors.card },
+  input: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, minHeight: 52, fontSize: 20, letterSpacing: 3, textAlign: "center", color: colors.text, backgroundColor: colors.card },
   words: { color: colors.primary, fontSize: 24, fontWeight: "800", textAlign: "center", paddingVertical: 8, backgroundColor: colors.primarySoft, borderRadius: 10 },
   row: { flexDirection: "row", justifyContent: "space-between", gap: 10 },
   sub: { color: colors.muted, fontSize: 14 },

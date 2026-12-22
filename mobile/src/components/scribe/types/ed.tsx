@@ -8,6 +8,7 @@
 // note is copied as it stands, with no Refine. Saved as the website's ED tab
 // saves it (status draft, then final; partial_data.stages), so either side
 // resumes the other's.
+import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 
@@ -17,7 +18,7 @@ import { Button, haptic, tap } from "@/components/ui";
 import { edOf } from "@/lib/scribe/details";
 import type { Draft } from "@/lib/scribe/drafts";
 import { recordFor } from "@/lib/scribe/capture";
-import { addStage, canRedo, canUndo, finalizeDraft, stepNote } from "@/lib/scribe/write";
+import { addStage, canRedo, canUndo, finalizeDraft, stepNote, unwrittenStage } from "@/lib/scribe/write";
 import { colors } from "@/lib/theme";
 import { BarButton } from "../ActionBar";
 import { Checks } from "../NoteCard";
@@ -42,15 +43,19 @@ function Stages({ ctx, locked }: { ctx: SectionCtx; locked?: boolean }) {
       {ed.stages.map((s, i) => (
         <View key={i} style={sc.card} testID={`ed-stage-${i + 1}`}>
           <View style={st.head}>
-            <Text style={sc.title}>Stage {i + 1} Note{s.generatedAt ? ` · ${hhmm(s.generatedAt)}` : ""}</Text>
+            <Text style={sc.title}>Stage {i + 1} {locked ? "draft" : "Note"}{s.generatedAt ? ` · ${hhmm(s.generatedAt)}` : ""}</Text>
             {s.model ? <Text style={st.pill} numberOfLines={1}>{s.model.split("/").pop()}</Text> : null}
             <View style={{ flex: 1 }} />
             {i === last && !locked && canUndo(d) ? <IconBtn icon="reset" label="Undo" onPress={() => stepNote(d.id, "undo")} /> : null}
             {i === last && !locked && canRedo(d) ? <IconBtn icon="refresh" label="Redo" onPress={() => stepNote(d.id, "redo")} /> : null}
             <IconBtn icon="copy" label={`Copy stage ${i + 1} note`} onPress={() => copy(s.note)} />
           </View>
-          <TextInput style={st.note} value={s.note} onChangeText={(t) => editStage(i, t)} editable={!locked && !ed.finalized} multiline
+          <TextInput style={[st.note, locked && st.readOnly]} value={s.note} onChangeText={locked ? undefined : (t) => editStage(i, t)} editable={!locked && !ed.finalized} multiline
             accessibilityLabel={`Stage ${i + 1} note`} />
+          {locked && !!s.transcript?.trim() ? <>
+            <Text style={sc.cap}>Stage {i + 1} dictation</Text>
+            <ReadingText selectable style={st.mdmLine}>{s.transcript}</ReadingText>
+          </> : null}
           {i === last && !locked ? <Checks dropped={(d.checks?.dropped || []).filter(Boolean)} issues={(d.checks?.template?.issues || []).filter(Boolean)} /> : null}
           {s.dontMiss?.length ? (
             <View style={st.dontMiss}>
@@ -72,6 +77,35 @@ function Stages({ ctx, locked }: { ctx: SectionCtx; locked?: boolean }) {
       ))}
     </>
   );
+}
+
+function Review({ ctx }: { ctx: SectionCtx }) {
+  const d = ctx.draft;
+  const p = d.patient;
+  const pending = d.transcript.trim();
+  const separate = pending && !edOf(d).stages.some((s) => s.transcript?.trim() === pending);
+  return <>
+    <View style={sc.card}>
+      <Text style={sc.cap}>Patient details</Text>
+      <ReadingText selectable style={st.mdmLine}>{[d.label, p.age, p.gender, p.cc, p.pmh].filter(Boolean).join(" · ") || "No details entered"}</ReadingText>
+      {separate ? <ReadingText selectable style={st.mdmLine}>{d.transcript}</ReadingText> : null}
+      {d.clinicianNotes.trim() ? <ReadingText selectable style={st.mdmLine}>{d.clinicianNotes}</ReadingText> : null}
+    </View>
+    <Stages ctx={ctx} locked />
+  </>;
+}
+
+// A rejected duplicate label can be corrected without unlocking the clinical text.
+function LabelRetry({ ctx }: { ctx: SectionCtx }) {
+  const d = ctx.draft;
+  const [rename, setRename] = useState(false);
+  if ((!d.labelTaken && !rename) || d.saveState === "saved" || d.saveState === "conflict") return null;
+  return <View style={sc.card}>
+    <Text style={sc.title}>Choose another patient label</Text>
+    <Text style={sc.meta}>The original label is in use. The final note will stay the same.</Text>
+    <TextInput style={sc.field} value={d.label} accessibilityLabel="Patient label"
+      onChangeText={(label) => { setRename(true); ctx.edit({ label, labelTaken: undefined }); }} />
+  </View>;
 }
 
 function Mdm({ ctx }: { ctx: SectionCtx }) {
@@ -103,17 +137,24 @@ function Mdm({ ctx }: { ctx: SectionCtx }) {
 function bar(b: BarCtx) {
   const d: Draft = b.draft;
   const ed = edOf(d);
-  if (ed.finalized) return <BarButton label={b.copied ? "Copied ✓" : "Copy note"} icon="copy" kind="primary" onPress={b.copy} />;
+  if (ed.finalized) return (<>
+    {d.saveState === "error" ? <BarButton label="Retry save" icon="download" onPress={b.manualSave} /> : null}
+    <BarButton label={b.copied ? "Copied ✓" : "Copy note"} icon="copy" kind="primary" onPress={b.copy} />
+  </>);
   if (!ed.stages.length) return null;
+  if (unwrittenStage(d)) {
+    return <BarButton wrap label={`Write the stage ${ed.stage} note`} icon="sparkles" kind="primary"
+      busy={b.busy === "write"} disabled={b.recordingPending || (!!b.busy && b.busy !== "write")} onPress={b.write} />;
+  }
   const done = (
-    <BarButton wrap label="Save & Done (with MDM)" icon="check" kind="success" busy={b.busy === "finalize"} disabled={!!b.busy && b.busy !== "finalize"}
+    <BarButton wrap label="Save & Done (with MDM)" icon="check" kind="success" busy={b.busy === "finalize"} disabled={b.recordingPending || (!!b.busy && b.busy !== "finalize")}
       onPress={async () => {
         try { await finalizeDraft(d.id, b.model); haptic("success"); b.toast("Encounter finalized and saved."); } catch (e: any) { b.toast(e?.message || "Finalize failed", { error: true }); }
       }} />
   );
   if (ed.stages.length >= ed.stage) {
     return (<>
-      <BarButton wrap label="Add more (next stage)" icon="plus" disabled={!!b.busy} onPress={async () => {
+      <BarButton wrap label="Add more (next stage)" icon="plus" disabled={b.recordingPending || !!b.busy} onPress={async () => {
         if (!addStage(d.id)) { b.toast("Write the current stage before adding more", { error: true }); return; }
         // The next stage is listened to at once.
         if (await recordFor(d.id, `stage:${ed.stage + 1}`)) haptic("start");
@@ -140,8 +181,8 @@ export function edSection(d: Draft): TypeSection {
     noteEditable: () => false,
     refineTitle: "Refine latest",
     body: (ctx) => <Stages ctx={ctx} />,
-    beforeNote: (ctx) => <Stages ctx={ctx} locked />,
-    afterNote: (ctx) => <Mdm ctx={ctx} />,
+    afterNote: (ctx) => <><LabelRetry key={ctx.draft.id} ctx={ctx} /><Mdm ctx={ctx} /></>,
+    review: (ctx) => <Review ctx={ctx} />,
     tools: () => ({ nextcloudType: "ed-encounter" }),
     actionBar: bar,
   };
@@ -160,6 +201,7 @@ const st = StyleSheet.create({
   pill: { color: colors.muted, fontSize: 12.5, fontWeight: "700", backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 8, height: 22, lineHeight: 20, overflow: "hidden", maxWidth: 120 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   note: { minHeight: 160, borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: 12, fontSize: 15.5, lineHeight: 22, color: colors.text, textAlignVertical: "top" },
+  readOnly: { minHeight: 64 },
   dontMiss: { borderLeftWidth: 4, borderLeftColor: colors.amber, paddingLeft: 10, gap: 3 },
   dontMissTitle: { color: colors.text, fontWeight: "800", fontSize: 14 },
   point: { color: colors.text, fontSize: 14, fontWeight: "600" },
