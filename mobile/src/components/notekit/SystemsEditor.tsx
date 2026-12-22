@@ -1,14 +1,15 @@
 // Review of systems or the physical examination, as on the website's note
 // pages: each shown system is WNL / Normal, Abnormal (with what was found) or
-// Not reviewed / Not examined, pressed again to clear; All normal, Clear, and
+// Not reviewed / Not examined, pressed again to clear. Fill blanks, Clear and
 // Add system for one the chief complaint didn't call for.
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
+import { Confirm } from "@/components/Confirm";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { Button, tap } from "@/components/ui";
-import { setAll, toggleStatus, type Status, type System, type SystemsData } from "@/lib/notekit/systems";
+import { hasFinding, setAll, toggleStatus, type Status, type System, type SystemsData } from "@/lib/notekit/systems";
 import { colors } from "@/lib/theme";
 
 type Labels = { wnl: string; abnormal: string; notrev: string };
@@ -18,15 +19,23 @@ export function SystemsEditor({ title, systems, all, data, labels, onChange }: {
   onChange: (data: SystemsData, systems: System[]) => void;
 }) {
   const [adding, setAdding] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const entered = systems.filter((s) => hasFinding(data, s.key)).length;
+  const clearLabel = "Clear " + title.toLowerCase();
   const missing = all.filter((s) => !systems.some((x) => x.key === s.key));
   const press = (key: string, status: Status) => { tap(); onChange(toggleStatus(data, key, status), systems); };
   return (
     <View style={st.card}>
+      <Text style={st.title} accessibilityRole="header">{title}</Text>
       <View style={st.head}>
-        <Text style={st.title}>{title}</Text>
-        <Button small label={`All ${labels.wnl}`} onPress={() => onChange(setAll(data, systems, "wnl"), systems)} />
-        <Button small label="Clear" onPress={() => onChange(setAll(data, systems, ""), systems)} />
+        <Button small label={`${labels.wnl} for blanks`} style={st.fill} disabled={entered === systems.length}
+          onPress={() => onChange(setAll(data, systems, "wnl"), systems)} />
+        <Button small label="Clear" accessibilityLabel={clearLabel} style={st.clear}
+          disabled={!entered} onPress={() => setClearing(true)} />
       </View>
+      <Confirm open={clearing} title={clearLabel + "?"} message="This removes the selected statuses and typed findings in this section only."
+        destructive confirmLabel="Clear" onCancel={() => setClearing(false)}
+        onConfirm={() => { setClearing(false); onChange(setAll(data, systems, ""), systems); }} />
       {systems.map((sys) => {
         const status = (data[`${sys.key}_status`] || "") as Status;
         return (
@@ -79,13 +88,15 @@ const STATUS_TEXT = { wnl: "#047857", abnormal: colors.dangerFg, notrev: colors.
 const st = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 10 },
   head: { flexDirection: "row", alignItems: "center", gap: 6 },
-  title: { flex: 1, color: colors.text, fontSize: 16.5, fontWeight: "800" },
+  title: { color: colors.text, fontSize: 16.5, fontWeight: "800" },
+  fill: { flex: 1, minHeight: 44 },
+  clear: { minHeight: 44 },
   row: { gap: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border },
   name: { color: colors.text, fontSize: 15, fontWeight: "700" },
   detail: { color: colors.muted, fontSize: 12.5 },
   buttons: { flexDirection: "row", gap: 6 },
-  status: { flex: 1, minHeight: 38, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  statusText: { color: colors.muted, fontSize: 13.5, fontWeight: "700" },
+  status: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", padding: 4 },
+  statusText: { color: colors.muted, fontSize: 13.5, fontWeight: "700", textAlign: "center", flexShrink: 1 },
   note: { minHeight: 42, borderRadius: 10, borderWidth: 1, borderColor: colors.dangerBd, paddingHorizontal: 10, fontSize: 15, color: colors.text, backgroundColor: colors.card },
   add: { flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border },
   addText: { color: colors.primary, fontWeight: "700", fontSize: 15 },

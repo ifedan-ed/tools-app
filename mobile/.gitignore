@@ -44,6 +44,7 @@ yarn-error.*
 
 # app browser tests
 /e2e/results/
+/e2e/results-shots/
 /e2e/report/
 
 

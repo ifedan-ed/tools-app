@@ -47,6 +47,16 @@ export function RecorderCard({ draft, state, micOff, lastMs, onRetry, onBackup, 
   const levels = useLevels(live);
   const recordedMs = draft.recorded.reduce((sum, r) => sum + r.durationMs, 0);
 
+  if (state.k === "unsaved") {
+    return (
+      <View style={st.navy} testID="recorder-card" accessibilityLiveRegion="assertive">
+        <Text style={[st.navyCap, { color: colors.amberOnNavy }]}>RECORDING NOT SAVED</Text>
+        <Text style={st.timer}>{clock(state.ms)}</Text>
+        <Text style={st.navyLine}>The microphone has stopped. Keep the app open and tap Retry save.</Text>
+      </View>
+    );
+  }
+
   if (state.k === "recording" || state.k === "paused") {
     const paused = state.k === "paused";
     return (
@@ -54,7 +64,7 @@ export function RecorderCard({ draft, state, micOff, lastMs, onRetry, onBackup, 
         <View style={st.navyTop}>
           <View style={sc.row}>
             <View style={[st.dot, paused && { backgroundColor: colors.amberOnNavy }]} />
-            <Text style={st.navyCap}>{paused ? (state.interrupted ? "PAUSED BY A CALL" : "PAUSED") : "RECORDING"}</Text>
+            <Text style={st.navyCap}>{paused ? (state.interrupted ? "RECORDING INTERRUPTED" : "PAUSED") : "RECORDING"}</Text>
           </View>
           <Text style={st.navyType}>{def.name}</Text>
         </View>
@@ -67,12 +77,15 @@ export function RecorderCard({ draft, state, micOff, lastMs, onRetry, onBackup, 
             <View style={st.meter} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {levels.map((l, i) => <View key={i} style={[st.meterBar, { height: Math.max(4, Math.round(28 * Math.min(1, l * 1.3))) }]} />)}
             </View>
-            <Text style={st.navyLine}>Keeps recording if you leave this screen or lock the phone.</Text>
+            {snap.foregroundOnly ? (
+              <Text style={[st.navyLine, { color: colors.amberOnNavy }]}>Pauses outside the app. Keep the app open and your phone unlocked.</Text>
+            ) : (
+              <Text style={st.navyLine}>Keeps recording if you leave this screen or lock the phone.</Text>
+            )}
             {/* Only for a recording a kill would lose (the phone refused Scribe's own format, or it
                 couldn't be noted: lib/recorder.ts lostIfKilled) — the line every recording had
                 before they survived a swipe; nothing new. */}
             {snap.lostIfKilled ? <Text style={st.navySmall}>Don&apos;t swipe PedsHub Tools away while recording — the audio would be lost.</Text> : null}
-            {snap.foregroundOnly ? <Text style={[st.navySmall, { color: colors.amberOnNavy }]}>Pauses outside the app</Text> : null}
           </>
         )}
       </View>

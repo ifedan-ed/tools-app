@@ -1,4 +1,4 @@
-// "Approve a sign-in", opened from More: the code typed here
+// "Approve a sign-in", opened from More: the QR scanned or the code typed
 // (components/ApproveSignIn.tsx).
 import { ApproveSignIn } from "@/components/ApproveSignIn";
 

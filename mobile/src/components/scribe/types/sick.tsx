@@ -1,7 +1,7 @@
 // Sick Visit, the website's page (public/js/sickVisit.js): the Chief
-// Complaint (needed) with Update ROS/PE — the systems it calls for, findings
-// cleared — then the Review of Systems (All WNL, Clear, + Add system), the
-// Physical Examination (All Normal, Clear, + Add system) and the Diagnoses
+// Complaint (needed) with Update ROS/PE. Refreshing the suggested systems
+// preserves the findings already entered. The Review of Systems,
+// Physical Examination and Diagnoses
 // (ICD-10), each the native editor the form had, unchanged. Listen In records
 // the visit into the transcript; the note is written with all of it
 // (lib/scribe/write.ts) — never by itself.
@@ -10,7 +10,7 @@ import { View } from "react-native";
 import { DxPicker } from "@/components/notekit/DxPicker";
 import { SystemsEditor } from "@/components/notekit/SystemsEditor";
 import { Button } from "@/components/ui";
-import { inferSystems, PE_LABELS, PE_SYSTEMS, ROS_LABELS, ROS_SYSTEMS } from "@/lib/notekit/systems";
+import { inferSystems, PE_LABELS, PE_SYSTEMS, retainFindings, ROS_LABELS, ROS_SYSTEMS } from "@/lib/notekit/systems";
 import { sickOf } from "@/lib/scribe/details";
 import type { SectionCtx, TypeSection } from "./index";
 
@@ -21,10 +21,18 @@ export const sickSection: TypeSection = {
   patientFields: (ctx) => (
     <View style={{ flexDirection: "row" }}>
       <Button small kind="primary" icon="sparkles" label="Update ROS/PE" onPress={() => {
-        const cc = ctx.draft.patient.cc.trim();
-        const inferred = inferSystems(cc);
-        setSick(ctx, { ros: inferred.ros, pe: inferred.pe, rosData: {}, peData: {} });
-        if (cc) ctx.toast(`ROS/PE for: ${cc}`);
+        if (!ctx.draft.patient.cc.trim()) {
+          ctx.toast("Add the chief complaint first");
+          return;
+        }
+        ctx.edit((cur) => {
+          const sick = sickOf(cur);
+          const suggested = inferSystems(cur.patient.cc.trim());
+          const ros = retainFindings(suggested.ros, sick.ros, sick.rosData);
+          const pe = retainFindings(suggested.pe, sick.pe, sick.peData);
+          return { details: { ...cur.details, sick: { ...sick, ros, pe } } };
+        });
+        ctx.toast("Updated ROS/PE. Existing findings kept.");
       }} />
     </View>
   ),

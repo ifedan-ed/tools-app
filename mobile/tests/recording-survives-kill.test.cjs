@@ -396,6 +396,57 @@ test('Stop queues the recording under its noted id, and the note goes only once 
   assert.deepEqual(app.queue(), []);
 });
 
+for (const os of ['android', 'ios']) {
+  test(`${os}: a failed file move retries the closed file once, with its original duration and target`, async () => {
+    const app = launch({ os });
+    await settle();
+    assert.equal(await app.start(), true);
+    app.recorder.speak(75_000);
+    const close = app.recorder.stop.bind(app.recorder);
+    let stops = 0;
+    app.recorder.stop = async () => {
+      if (++stops > 1) throw new Error('Already stopped');
+      await close();
+      // The native clock resets when the recorder closes.
+      app.recorder.ms = 0;
+    };
+    phone.moveFails = true;
+    assert.equal(await app.stop(), undefined);
+    app.view.render();
+    const failed = app.store.getRecorderSnapshot();
+    assert.equal(failed.phase, 'unsaved');
+    assert.equal(failed.durationMs, 75_000);
+    assert.equal(failed.level, 0);
+    assert.equal(failed.interrupted, false);
+    assert.deepEqual(app.notedIds(), ['rec-1']);
+    await app.pauseResume();
+    assert.equal(app.store.getRecorderSnapshot().phase, 'unsaved');
+    assert.equal(await app.start(), false, 'a new recording cannot replace unsaved audio');
+    assert.equal(stops, 1);
+    assert.deepEqual(app.queue(), []);
+    phone.moveFails = false;
+    assert.deepEqual(await Promise.all([app.stop(), app.stop()]), ['rec-1', 'rec-1']);
+    assert.equal(stops, 1);
+    assert.deepEqual(app.queue().map(r => [r.id, r.durationMs, r.draftId, r.target]), [['rec-1', 75_000, 'd1', 'transcript']]);
+    assert.deepEqual(app.notedIds(), []);
+    assert.equal(app.store.getRecorderSnapshot().phase, 'idle');
+  });
+}
+
+test('a native stop that fails before closing still allows another stop', async () => {
+  const app = launch();
+  await settle();
+  await app.start();
+  app.recorder.speak(8_000);
+  const close = app.recorder.stop.bind(app.recorder);
+  app.recorder.stop = async () => { throw new Error('Recorder busy'); };
+  assert.equal(await app.stop(), undefined);
+  assert.equal(app.store.getRecorderSnapshot().phase, 'recording');
+  app.recorder.stop = close;
+  assert.equal(await app.stop(), 'rec-1');
+  assert.equal(app.queue()[0].durationMs, 8_000);
+});
+
 test('Discard throws the file and the note away; sign-out empties the folder Scribe records into, and only that', async () => {
   const app = launch();
   await settle();
@@ -635,13 +686,13 @@ test('the web build records as it always did: nothing noted, nothing looked for'
   assert.deepEqual([app.queue(), toasts], [[], []]);
 });
 
-test('the recorder card warns against swiping the app away only when a kill would lose the recording, in its old words; nothing new', () => {
+test('the recorder card preserves the swipe-away warning only when a kill would lose audio', () => {
   const card = fs.readFileSync(path.join(SRC, 'components/scribe/RecorderCard.tsx'), 'utf8');
   const line = "Don&apos;t swipe PedsHub Tools away while recording — the audio would be lost.";
   assert.equal(card.split(line).length - 1, 1, 'the line, once');
   assert.ok(card.includes(`{snap.lostIfKilled ? <Text style={st.navySmall}>${line}</Text> : null}`), 'only for a recording a kill would lose');
   assert.match(card, />Keeps recording if you leave this screen or lock the phone\.</);
-  assert.equal(card.split('<Text').length - 1, 16, 'as many lines as before the change; none added');
+  // The actual visible messages for each phone state are checked in scribe-recorder-card.test.cjs.
 });
 
 // --- the findings of the review (2026-10-09) ----------------------------------
@@ -766,6 +817,29 @@ test('an iPhone\'s media services reset mid-recording: Resume records on in the 
   await settle();
   assert.equal(app.queue().length, 2, 'nothing queued twice');
   assert.deepEqual(toasts, []);
+});
+
+test('iOS Stop retries both parts after a media reset and a file move failure, without another native stop', async () => {
+  const app = launch({ os: 'ios' });
+  await settle();
+  await app.start('encounter', 'ed', { draftId: 'd7', target: 'stage:2', module: 'ed' });
+  app.recorder.speak(45_000);
+  app.recorder.mediaReset();
+  app.view.render();
+  await app.pauseResume();
+  app.recorder.speak(25_000);
+  phone.moveFails = true;
+  assert.equal(await app.stop(), undefined);
+  assert.equal(app.store.getRecorderSnapshot().phase, 'unsaved');
+  assert.equal(app.queue().length, 0);
+  assert.deepEqual(app.notedIds(), ['rec-1', 'rec-2']);
+  app.recorder.stop = async () => { throw new Error('Already closed'); };
+  phone.moveFails = false;
+  assert.equal(await app.stop(), 'rec-2');
+  assert.deepEqual(app.queue().map((r) => [r.id, r.durationMs, r.draftId, r.target]), [
+    ['rec-1', 45_000, 'd7', 'stage:2'], ['rec-2', 25_000, 'd7', 'stage:2'],
+  ]);
+  assert.deepEqual([app.noted(), filesIn(scribeDir())], [[], []]);
 });
 
 test('a media services reset, then killed before Resume: the part recorded is queued at the next launch, the empty new file deleted', async () => {

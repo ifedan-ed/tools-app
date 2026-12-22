@@ -293,7 +293,7 @@ test('My Resources: the library, a resource\'s pages, a download and the owner\'
   await expect(page.getByRole('button', { name: 'Share link' })).toHaveCount(0);
 });
 
-test('My Resources: made with the website\'s choices, followed as a job, modified, sent to Nextcloud, deleted', async ({ page, api }) => {
+test('My Resources: made with the website\'s choices, followed as a job, modified, sent to Hearth, deleted', async ({ page, api }) => {
   const OPTIONS = { success: true, models: ['ds-deepseek-v4.1-flash'], defaultModel: 'ds-deepseek-v4.1-flash', imagesAvailable: true, nextcloudConnected: true,
     themes: [{ id: 'clinical-blue', name: 'Clinical Blue', description: 'The default.' },
       { id: 'teaching-amber', name: 'Teaching Amber', description: 'Warmer and less clinical.' }],
@@ -352,7 +352,7 @@ test('My Resources: made with the website\'s choices, followed as a job, modifie
   await expect(page.getByRole('button', { name: 'PPTX' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Modify' })).toHaveCount(0);
 
-  // A saved one: modify, Nextcloud, delete.
+  // A saved one: modify, Hearth, delete.
   api.on('/my-resources/1/preview', { success: true, pages: 0 });
   api.on('/my-resources/1/refine', { success: true, job: { id: 8, topic: 'croup', kind: 'refine', status: 'queued', created_at: NOW } }, 'POST');
   api.on('/my-resources/1/to-nextcloud', { success: true, path: 'PedsHub/Croup in children.pptx' }, 'POST');
@@ -370,8 +370,8 @@ test('My Resources: made with the website\'s choices, followed as a job, modifie
   await page.getByRole('button', { name: 'Apply changes' }).click();
   await expect.poll(() => api.calls('/my-resources/1/refine').length).toBe(1);
   expect(api.calls('/my-resources/1/refine')[0].body).toMatchObject({ instructions: 'add a slide on steroids', withImages: 'true', useCorpus: 'true', withPubmed: 'false' });
-  await page.getByRole('button', { name: 'Nextcloud' }).click();
-  await expect(page.getByText('Sent to Nextcloud: PedsHub/Croup in children.pptx')).toBeVisible();
+  await page.getByRole('button', { name: 'Hearth' }).click();
+  await expect(page.getByText('Sent to Hearth: PedsHub/Croup in children.pptx')).toBeVisible();
   expect(api.calls('/my-resources/1/to-nextcloud')[0].body).toEqual({ format: 'pptx' });
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('Delete “Croup in children” for good?')).toBeVisible();

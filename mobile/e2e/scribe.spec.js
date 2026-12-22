@@ -110,7 +110,7 @@ test('Sick Visit: the transcript is there to review; the note needs the chief co
   await recordOne(page, 'Sick Visit', 'Listen In');
   // Sent under the website's module for a sick visit (recordingModules.js), as its server backup is labelled.
   expect(String(api.calls('/transcribe')[0].body)).toMatch(/name="module"\s+sick\s/);
-  await expect(page.getByText('Needed to write the note')).toBeVisible();
+  await expect(page.getByText('Chief Complaint (required)')).toBeVisible();
   await expect(page.getByLabel('Write the sick visit note', { exact: true })).toBeDisabled();
   await expect(page.getByText('Add the chief complaint first')).toBeVisible();
   expect(api.calls('/sick-visit/note')).toHaveLength(0);

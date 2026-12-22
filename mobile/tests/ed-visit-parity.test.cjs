@@ -206,7 +206,8 @@ describe('ED encounter — saving a draft and the finalized encounter', () => {
     assert.deepEqual(rest, {
       id: null, label: 'John S, 9y forearm laceration', enc_type: 'ed',
       transcript: ed.draftTranscript([stage]), generated_note: 'Stage 1 note.',
-      partial_data: { stages: [stage], finalized: false }, status: 'draft',
+      partial_data: { age: '9 years', cc: 'laceration', gender: '', stage: 1, pending: stage.transcript,
+        stages: [stage], finalized: false, finalNote: null, mdm: null }, status: 'draft',
     });
   });
 
@@ -237,7 +238,8 @@ describe('ED encounter — saving a draft and the finalized encounter', () => {
     assert.deepEqual(rest, {
       id: null, label: 'Jane D, 10y RLQ pain', enc_type: 'ed',
       transcript: ed.finalTranscript([stage]), generated_note: ed.composeFinalNoteForSave('Consolidated ED note.', mdm),
-      partial_data: { stages: [stage], finalNote: 'Consolidated ED note.', mdm, finalized: true }, status: 'final',
+      partial_data: { age: '10 years', cc: 'abdominal pain', gender: '', stage: 1, pending: stage.transcript,
+        stages: [stage], finalNote: 'Consolidated ED note.', mdm, finalized: true }, status: 'final',
     });
   });
 });

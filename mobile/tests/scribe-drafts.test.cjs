@@ -59,6 +59,21 @@ test('a draft is on the phone the moment it is made or changed, and is there aga
   assert.equal(back.variant, 'picu');
 });
 
+test('a saved ED final cached by an older phone build displays its consolidated note again', async () => {
+  const keptBefore = kept();
+  const stages = [{note:'Stage one only.', transcript:'Text'}];
+  const final = {...keptBefore[0], type:'ed', status:'final', saveState:'saved', dirty:false, note:stages[0].note,
+    details:{ed:{stages, finalized:true, finalNote:'Combined text.'}}};
+  keepAs([final]);
+  const drafts=fresh();
+  await drafts.draftsLoaded();
+  assert.equal(drafts.getDraft(final.id).note,'Combined text.');
+  assert.equal(kept()[0].note,'Combined text.');
+  assert.deepEqual(kept()[0].details.ed.stages,stages);
+  assert.equal(kept()[0].dirty,false);
+  keepAs(keptBefore);
+});
+
 test('a save cut off by the app closing is saved again', async () => {
   keepAs([{ ...kept()[0], saveState: 'saving' }]);
   const drafts = fresh();

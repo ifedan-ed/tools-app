@@ -1,5 +1,5 @@
 // What this person's account allows (GET /api/user/features), as the website
-// reads it to show or hide Read aloud, Nextcloud and templates.
+// reads it to show or hide Read aloud, Hearth and templates.
 import { useQuery } from "@tanstack/react-query";
 
 import { api } from "../api";

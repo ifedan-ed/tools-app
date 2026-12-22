@@ -1,6 +1,6 @@
 // What each note type adds to the note page (components/scribe/ScribePage):
 // its own fields and sections, its note card's title and tools (billing
-// codes, Don't miss, Nextcloud, What's Missing?), where its recordings go,
+// codes, Don't miss, Hearth, What's Missing?), where its recordings go,
 // and anything else that differs from the website's other tabs. The page
 // itself is the same for all eight; how each note is written is in
 // lib/scribe/write.ts (writeFor), so a write kept for a connection is written
@@ -29,6 +29,7 @@ export type SectionCtx = {
   capture: () => void;
 };
 export type BarCtx = {
+  manualSave: () => void; recordingPending: boolean;
   draft: Draft; busy?: string; online: boolean; write: () => void; copy: () => void; copied: boolean; refine: () => void;
   toast: (m: string, o?: { error?: boolean }) => void; capture: () => void; model: string;
 };
@@ -52,9 +53,10 @@ export type TypeSection = {
   patientFields?: (ctx: SectionCtx) => ReactNode;
   /** The type's own sections, under the transcript. */
   body?: (ctx: SectionCtx) => ReactNode;
-  /** Above and below the note once the page has turned over (ED's stages; its MDM; Hospital Course's What's missing). */
-  beforeNote?: (ctx: SectionCtx) => ReactNode;
+  /** Supporting material below the note (ED's MDM, Hospital Course's What's missing). */
   afterNote?: (ctx: SectionCtx) => ReactNode;
+  /** Read-only history instead of the usual editable fields on a completed note. */
+  review?: (ctx: SectionCtx) => ReactNode;
   tools?: (d: Draft) => NoteTools;
   /** Hospital Course's What's Missing?. */
   whatsMissing?: boolean;

@@ -73,6 +73,9 @@ export function RecorderProvider({ ready = false, signedIn = false }: { ready?: 
   const warned = useRef(false);
   const foregroundOnly = useRef(false);
   const stopping = useRef<Promise<string | undefined> | null>(null);
+  // The recorder's native clock resets at Stop. Keep both the closed file
+  // and its duration until it reaches the queue or is explicitly discarded.
+  const closedFile = useRef<{ uri: string; ms: number; at: number } | null>(null);
   // The recording's id, from its start: the note on the phone carries it, so
   // one found after a kill is the same recording, never queued twice.
   const recId = useRef<string | null>(null);
@@ -212,24 +215,26 @@ export function RecorderProvider({ ready = false, signedIn = false }: { ready?: 
     const was = phase.current;
     const recKind = kind.current;
     if (!recKind) return Promise.resolve(undefined);
-    const duration = recorder.getStatus().durationMillis;
     phase.current = "finishing";
     pushRecorderState({ phase: "finishing" });
     stopping.current = (async () => {
       try {
-        await recorder.stop();
-        deactivateKeepAwake(KEEP_AWAKE).catch(() => {});
-        let uri = recorder.uri;
-        let ms = duration;
-        // The recorder went on to a new file (followFile) that was never
-        // resumed into: nothing is in it, and the noted file is this part.
-        const now = noted.current;
-        if (now && uri && !isNotedFile(uri, now)) {
-          deleteRecordingFile(uri);
-          uri = now.uri;
-          ms = lengthOf(now);
+        if (!closedFile.current) {
+          let ms = recorder.getStatus().durationMillis;
+          await recorder.stop();
+          deactivateKeepAwake(KEEP_AWAKE).catch(() => {});
+          let uri = recorder.uri;
+          // A reset may have prepared an empty file without resuming into it.
+          const now = noted.current;
+          if (now && uri && !isNotedFile(uri, now)) {
+            deleteRecordingFile(uri);
+            uri = now.uri;
+            ms = lengthOf(now);
+          }
+          if (!uri) throw new Error("The recording didn't save");
+          closedFile.current = { uri, ms, at: Date.now() };
         }
-        if (!uri) throw new Error("The recording didn't save");
+        const { uri, ms, at } = closedFile.current;
         // The parts before it first, in order, each its own recording for the
         // same note and place; one queued leaves the list, so a second Stop
         // after a failure never queues it twice.
@@ -238,7 +243,8 @@ export function RecorderProvider({ ready = false, signedIn = false }: { ready?: 
           parts.current = parts.current.slice(1);
         }
         const id = recId.current ?? newKey();
-        await addRecording(uri, recKind, ms, id, noteType.current ?? undefined, forNote.current);
+        await addRecording(uri, recKind, ms, id, noteType.current ?? undefined, forNote.current, at);
+        closedFile.current = null;
         // Only once the queue on the phone holds it: one that didn't save, or
         // is in memory only (the phone would not write the queue), is still
         // noted, so a kill now leaves it to be found at the next launch.
@@ -260,8 +266,13 @@ export function RecorderProvider({ ready = false, signedIn = false }: { ready?: 
         return id;
       } catch (e: any) {
         toast(e?.message || "The recording didn't save", { error: true });
-        phase.current = was;
-        pushRecorderState({ phase: was });
+        if (closedFile.current) {
+          phase.current = "unsaved";
+          pushRecorderState({ phase: "unsaved", durationMs: closedFile.current.ms, level: 0, interrupted: false });
+        } else {
+          phase.current = was;
+          pushRecorderState({ phase: was });
+        }
         return undefined;
       } finally {
         stopping.current = null;
@@ -273,7 +284,9 @@ export function RecorderProvider({ ready = false, signedIn = false }: { ready?: 
   const discard = async (): Promise<void> => {
     if (phase.current === "idle") return;
     phase.current = "finishing";
-    try { await recorder.stop(); } catch { /* already stopped */ }
+    if (!closedFile.current) {
+      try { await recorder.stop(); } catch { /* already stopped */ }
+    }
     deactivateKeepAwake(KEEP_AWAKE).catch(() => {});
     // Thrown away: its files and their notes too — every part of it — so nothing is found at the next launch.
     if (recId.current) {
@@ -281,13 +294,14 @@ export function RecorderProvider({ ready = false, signedIn = false }: { ready?: 
         deleteRecordingFile(part.uri);
         await clearLive(part.id).catch(() => {});
       }
-      deleteRecordingFile(recorder.uri);
+      deleteRecordingFile(closedFile.current?.uri ?? recorder.uri);
       if (noted.current) deleteRecordingFile(noted.current.uri);
       await clearLive(recId.current).catch(() => {});
       recId.current = null;
     }
     parts.current = [];
     noted.current = null;
+    closedFile.current = null;
     releaseMic(mic);
     kind.current = null;
     noteType.current = null;
@@ -301,7 +315,7 @@ export function RecorderProvider({ ready = false, signedIn = false }: { ready?: 
   // that lands mid-stop, which would otherwise flash "recording" again for a
   // beat before the store goes idle.
   useEffect(() => {
-    if (phase.current === "idle" || phase.current === "finishing") return;
+    if (phase.current !== "recording" && phase.current !== "paused") return;
     const next: RecorderPhase = state.isRecording ? "recording" : "paused";
     // Recording a moment ago, paused now, and nobody tapped Pause: the phone paused it.
     if (next === "recording") interrupted.current = false;
@@ -342,6 +356,7 @@ export function RecorderProvider({ ready = false, signedIn = false }: { ready?: 
     if (Platform.OS === "web" || phase.current === "idle") return;
     for (const part of parts.current) liveRecordingLost(part.id);
     liveRecordingLost(recId.current);
+    closedFile.current = null;
     releaseMic(mic);
     deactivateKeepAwake(KEEP_AWAKE).catch(() => {});
     recId.current = null;

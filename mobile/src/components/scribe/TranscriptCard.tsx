@@ -24,7 +24,7 @@ export type TranscriptHandle = { focus: () => void };
 export const words = (text: string) => (text.trim() ? text.trim().split(/\s+/).length : 0);
 
 /** "recording": recording or paused; "processing": stopped, being saved, sent or transcribed; null: neither. */
-export type TranscriptPhase = "recording" | "processing" | null;
+export type TranscriptPhase = "recording" | "processing" | "unsaved" | null;
 
 export const TranscriptCard = forwardRef<TranscriptHandle, {
   draft: Draft; phase: TranscriptPhase; onText: (t: string) => void; onNotes: (t: string) => void; autoFocus?: boolean; title?: string; placeholder?: string;
@@ -33,6 +33,7 @@ export const TranscriptCard = forwardRef<TranscriptHandle, {
   const def = noteType(draft.type);
   const box = useRef<TextInput>(null);
   const [clearing, setClearing] = useState(false);
+  const [focused, setFocused] = useState(false);
   useImperativeHandle(ref, () => ({ focus: () => box.current?.focus() }));
   const recordedMs = draft.recorded.reduce((sum, r) => sum + r.durationMs, 0);
   const n = words(draft.transcript);
@@ -47,12 +48,13 @@ export const TranscriptCard = forwardRef<TranscriptHandle, {
         ) : null}
       </View>
       {waiting && !draft.transcript.trim() ? (
-        <Text style={st.waiting}>{phase === "recording" ? "The transcript appears here after you stop." : "The transcript appears here when it\u2019s ready."}</Text>
+        <Text style={st.waiting}>{phase === "unsaved" ? "Save the recording to start transcription." : phase === "recording" ? "The transcript appears here after you stop." : "The transcript appears here when it\u2019s ready."}</Text>
       ) : (
-        <TextInput ref={box} style={sc.box} value={draft.transcript} onChangeText={onText} multiline autoFocus={autoFocus}
+        <TextInput ref={box} style={[sc.box, focused && sc.fieldFocused]} value={draft.transcript} onChangeText={onText} multiline autoFocus={autoFocus}
+          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} testID="encounter-transcript"
           placeholder={placeholder || def.transcriptPlaceholder} placeholderTextColor={colors.subtle} accessibilityLabel={`${title || def.transcriptTitle}`} />
       )}
-      {phase === "processing" ? (
+      {phase === "processing" || phase === "unsaved" ? (
         draft.clinicianNotes.trim() ? <Text style={st.notesText}>Clinician notes: {draft.clinicianNotes.trim()}</Text> : null
       ) : phase === "recording" ? (
         <>

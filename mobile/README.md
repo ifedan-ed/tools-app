@@ -30,6 +30,10 @@ no raw markdown in any frame, the end the same words as the answer kept;
 `SHOTS_DIR=…` keeps a screenshot of its steps).
 `e2e/selection.spec.js` drags across an answer, the exam guide and a BMI
 result to select part of a paragraph, and checks an answer's Copy.
+On GitHub, `tools/public-app-mirror/public-mirror.sh` with `BRANCH=<branch>`
+and `--push` sends a branch to the public copy, whose workflow "App checks" runs
+these, an Android debug build and the check that the newest store build can
+still take the branch's JavaScript.
 `e2e/approve-signin.spec.js` is the one that runs against a real tools-go
 instead (`QR_SITE`, `QR_APP_TOKEN`; skipped without them).
 
@@ -180,16 +184,26 @@ named with its colour) and a contact sheet to look at.
 
 ## Approving a computer's sign-in
 
-More, then Approve a sign-in: the code the Tools website shows under its
-QR code is typed here, the app shows the two words, the browser and system,
+More, then Approve a sign-in: the person scans the QR code on the Tools
+website with the camera, or types the code under it; the app shows the two words, the browser and system,
 its address and whether it is this phone's network, and the person approves
 or denies (`src/components/ApproveSignIn.tsx`, `src/lib/approveSignin.ts`;
 tools-go `docs/signin.md`, "Signing in with the phone"). Only this app's
 own session can approve. The QR holds `pedai://qr/<code>`, the app's own
 address: the phone's camera opens the app at the same screen with the code
 read (`src/app/(app)/qr/[code].tsx`), and approving still waits for the
-tap. There is no camera scanner inside the app: builds 9 and 10 have no
-camera module, and a scanner needs a new build with `expo-camera`.
+tap. Opened while signed out, the code is kept in memory and its screen comes
+up after signing in (`src/lib/linkAfterSignIn.ts`).
+
+The scanner (`src/components/QrScanner.tsx`) is the PedsHub app's, with its
+wording and look. It asks for the camera when Scan the QR code is pressed,
+takes only `pedai://qr/<code>`, says so for any other QR and carries on (what
+that holds is never opened), and offers Settings when the camera is refused.
+It needs `expo-camera`, in store builds from 1.0.6 on. `src/lib/qrCamera.ts`
+looks for the module before loading the package, so an older build sent this
+JavaScript shows the typed code only. `e2e/qr-scan.spec.js` runs the screen
+with a stand-in camera (`src/lib/qrCamera.web.ts`); reading a real code
+takes a real phone.
 
 ## Sign-in
 

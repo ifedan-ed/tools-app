@@ -15,6 +15,9 @@ export function TargetMic({ draftId, target, label }: { draftId: string; target:
   const item = useScribeItem(draftId);
   const live = snap.draftId === draftId && snap.target === target && (snap.phase === "recording" || snap.phase === "paused");
   const pending = item?.recordings.some((r) => (r.target || "transcript") === target && r.status !== "ready") || (snap.draftId === draftId && snap.target === target && snap.phase === "finishing");
+  if (snap.draftId === draftId && snap.target === target && snap.phase === "unsaved") {
+    return <Button small icon="refresh" label="Retry save" onPress={async () => { if (await stopRecording()) haptic("success"); }} />;
+  }
   if (live) return <Button small kind="danger" icon="stop" label="Stop" onPress={async () => { if (await stopRecording()) haptic("success"); }} />;
   if (pending) return <Button small icon="mic" label="Transcribing…" busy />;
   return <Button small icon="mic" label={label} onPress={async () => { if (await recordFor(draftId, target)) haptic("start"); }} />;

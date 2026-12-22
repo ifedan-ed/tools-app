@@ -19,11 +19,14 @@ import { useSession } from "@/lib/session";
 import { colors, gutter } from "@/lib/theme";
 import type { User } from "@/lib/types";
 
-function Row({ icon, title, onPress, inApp }: { icon: IconName; title: string; onPress: () => void; inApp?: boolean }) {
+function Row({ icon, title, sub, onPress, inApp }: { icon: IconName; title: string; sub?: string; onPress: () => void; inApp?: boolean }) {
   return (
     <Pressable style={({ pressed }) => [st.row, pressed && { backgroundColor: colors.bg }]} onPress={() => { tap(); onPress(); }}>
       <Icon name={icon} size={22} color={colors.primary} />
-      <Text style={[st.rowTitle, { flex: 1 }]}>{title}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={st.rowTitle}>{title}</Text>
+        {sub ? <Text style={st.rowSub}>{sub}</Text> : null}
+      </View>
       <Icon name={inApp ? "right" : "external"} size={18} color={colors.subtle} />
     </Pressable>
   );
@@ -59,7 +62,7 @@ export default function More() {
 
         <View style={st.list}>
           <Row icon="note" title="Notes" inApp onPress={() => router.push("/notes")} />
-          <Row icon="devices" title="Approve a sign-in" inApp onPress={() => router.push("/approve-signin")} />
+          <Row icon="devices" title="Approve a sign-in" sub="Sign a computer in with this phone" inApp onPress={() => router.push("/approve-signin")} />
           {staff ? <Row icon="gear" title="Admin and editing" onPress={() => Linking.openURL(serverUrl()).catch(() => {})} /> : null}
         </View>
 
@@ -119,6 +122,7 @@ const st = StyleSheet.create({
   list: { marginHorizontal: gutter, marginTop: 16, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, overflow: "hidden" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border },
   rowTitle: { color: colors.text, fontSize: 16, fontWeight: "700" },
+  rowSub: { color: colors.muted, fontSize: 13.5, marginTop: 2 },
   waiting: { marginHorizontal: gutter, marginTop: 16, padding: 14, borderRadius: 14, backgroundColor: colors.warnBg, borderWidth: 1, borderColor: colors.warnBd, gap: 4 },
   waitTitle: { color: colors.warnFg, fontWeight: "800", fontSize: 15 },
   waitText: { color: colors.warnFg, fontSize: 14 },

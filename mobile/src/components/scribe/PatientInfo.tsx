@@ -5,9 +5,9 @@
 // Complaint where the note needs one, each type's own fields, and the Model
 // (shown when the server offers two or more; kept per type). It stays open
 // while recording, so details can be filled in while the family talks. A
-// field the note can't be written without says so until it is filled.
+// required field keeps its label while typing so controls below do not jump.
 import { forwardRef, useImperativeHandle, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 
 import { genderOptions, noteType, SETTINGS, type Setting } from "@/lib/noteTypes";
 import type { Model } from "@/lib/notekit/requests";
@@ -18,19 +18,25 @@ import { Sheet } from "../Sheet";
 import { Segmented, tap } from "../ui";
 import { sc } from "./styles";
 
-export type PatientInfoHandle = { focus: (field: "cc" | "age" | "label") => void };
+export type PatientInfoHandle = { focus: (field: "cc" | "age" | "label") => void; blur: () => void };
 
 export const PatientInfo = forwardRef<PatientInfoHandle, {
   draft: Draft; saveText: string; onPatient: (p: Partial<Patient>) => void; onLabel: (label: string) => void; onVariant: (v: string) => void;
   models: Model[]; defaultModel?: string; model: string; onModel: (m: string) => void; onOpenTaken?: () => void;
-  ccPlaceholder?: string; children?: ReactNode; hideAge?: boolean; agePlaceholder?: string;
-}>(function PatientInfo({ draft, saveText, onPatient, onLabel, onVariant, models, defaultModel, model, onModel, onOpenTaken, ccPlaceholder, children, hideAge, agePlaceholder }, ref) {
+  ccPlaceholder?: string; children?: ReactNode; hideAge?: boolean; agePlaceholder?: string; onFieldEditing?: (editing: boolean) => void;
+}>(function PatientInfo({ draft, saveText, onPatient, onLabel, onVariant, models, defaultModel, model, onModel, onOpenTaken, ccPlaceholder, children, hideAge, agePlaceholder, onFieldEditing }, ref) {
   const def = noteType(draft.type);
   const p = draft.patient;
   const cc = useRef<TextInput>(null);
   const age = useRef<TextInput>(null);
   const label = useRef<TextInput>(null);
-  useImperativeHandle(ref, () => ({ focus: (f) => (f === "cc" ? cc : f === "age" ? age : label).current?.focus() }));
+  const [active, setActive] = useState("");
+  const { width, fontScale } = useWindowDimensions();
+  const enter = (field: string) => { setActive(field); onFieldEditing?.(!!field); };
+  useImperativeHandle(ref, () => ({
+    focus: (f) => (f === "cc" ? cc : f === "age" ? age : label).current?.focus(),
+    blur: () => { for (const field of [cc, age, label]) if (field.current?.isFocused()) field.current.blur(); },
+  }));
   const needCc = def.needs === "cc" && !p.cc.trim();
   const needAge = def.needs === "age" && !p.age.trim();
   const hpiSetting = draft.type === "encounter" || (draft.type === "dictation" && (draft.variant || "hpi") === "hpi");
@@ -40,9 +46,11 @@ export const PatientInfo = forwardRef<PatientInfoHandle, {
         <Text style={sc.cap}>Patient info</Text>
         <Text style={sc.capRight}>{saveText}</Text>
       </View>
-      <View style={[sc.field, st.labelField]}>
+      <View style={[sc.field, st.labelField, active === "label" && sc.fieldFocused]}>
         <Icon name="flag" size={18} color={colors.muted} />
-        <TextInput ref={label} style={st.labelInput} value={draft.label} onChangeText={onLabel} placeholder={def.labelPlaceholder}
+        <TextInput ref={label} style={st.labelInput} value={draft.label} onChangeText={onLabel}
+          placeholder={width / fontScale < 540 ? "Patient label (optional)" : def.labelPlaceholder}
+          onFocus={() => enter("label")} onBlur={() => enter("")}
           placeholderTextColor={colors.subtle} accessibilityLabel="Patient label" returnKeyType="next" />
       </View>
       {draft.labelTaken ? (
@@ -53,21 +61,21 @@ export const PatientInfo = forwardRef<PatientInfoHandle, {
       ) : null}
       {hideAge ? null : (
         <>
-          <Text style={sc.label}>Age</Text>
-          <TextInput ref={age} style={[sc.field, needAge && sc.fieldNeeded]} value={p.age} onChangeText={(t) => onPatient({ age: t })}
+          <Text style={sc.label}>{def.needs === "age" ? "Age (required)" : "Age"}</Text>
+          <TextInput ref={age} style={[sc.field, needAge && sc.fieldNeeded, active === "age" && sc.fieldFocused]} value={p.age} onChangeText={(t) => onPatient({ age: t })}
+            onFocus={() => enter("age")} onBlur={() => enter("")}
             placeholder={agePlaceholder || def.agePlaceholder} placeholderTextColor={colors.subtle} accessibilityLabel="Age" />
-          {needAge ? <Text style={sc.need}>Needed to write the note</Text> : null}
         </>
       )}
       <Text style={sc.label}>Gender</Text>
       <Segmented value={p.gender} onChange={(g) => onPatient({ gender: g })} options={genderOptions(def.genders)} clearable />
       {def.needs === "cc" ? (
         <>
-          <Text style={sc.label}>Chief Complaint</Text>
-          <TextInput ref={cc} style={[sc.field, needCc && sc.fieldNeeded]} value={p.cc} onChangeText={(t) => onPatient({ cc: t })}
+          <Text style={sc.label}>Chief Complaint (required)</Text>
+          <TextInput ref={cc} style={[sc.field, needCc && sc.fieldNeeded, active === "cc" && sc.fieldFocused]} value={p.cc} onChangeText={(t) => onPatient({ cc: t })}
+            onFocus={() => enter("cc")} onBlur={() => enter("")} testID="chief-complaint"
             placeholder={ccPlaceholder || (draft.type === "ed" ? "e.g., abdominal pain, head injury, fever in infant" : "e.g., fever, ear pain, cough")}
             placeholderTextColor={colors.subtle} accessibilityLabel="Chief complaint" />
-          {needCc ? <Text style={sc.need}>Needed to write the note</Text> : null}
         </>
       ) : null}
       {hpiSetting ? (

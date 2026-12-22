@@ -52,6 +52,44 @@ const at = Date.parse('2026-10-08T10:42:37');
 beforeEach(() => { sent = []; online = true; reply = () => ({ status: 200, body: { success: true, id: 41 } }); });
 
 describe('every save of a note', () => {
+  for (const [type, field] of [['sickvisit', 'sick'], ['wellvisit', 'well']]) {
+    test(`${type} saves and reloads a documented finding before dictation`, async () => {
+      const d = drafts.newDraft(type);
+      const peData = { ears_status: 'abnormal', ears_note: 'Synthetic finding' };
+      save.editDraft(d.id, { details: { [field]: { peData } } });
+      await save.saveNow(d.id);
+      assert.equal(posts().length, 1);
+      const body = posts()[0].body;
+      assert.equal(body.transcript, '');
+      assert.deepEqual(body.partial_data.peData, peData);
+      const restored = save.fromEncounter({ ...body, id: 64, partial_data: JSON.stringify(body.partial_data) });
+      assert.deepEqual(restored.details[field].peData, peData);
+      assert.equal(drafts.getDraft(d.id).dirty, false);
+    });
+
+    test(`${type} does not create an encounter for default options and empty rows`, async () => {
+      const d = drafts.newDraft(type, undefined, { details: { [field]: {
+        peData: { ears_status: '', ears_note: ' ' }, pe: [{ key: 'ears' }], dx: [], noteStyle: 'full', visitId: 'newborn',
+      } } });
+      await save.saveNow(d.id);
+      assert.equal(posts().length, 0);
+    });
+  }
+
+  for (const body of [{success:false,id:41},{success:true},{success:true,id:99}]) {
+    test('a 200 response must confirm this specific encounter before it is marked saved '+JSON.stringify(body), async () => {
+      reply = () => ({status:200,body});
+      const d = drafts.newDraft('encounter', undefined, {createdAt:at,transcript:'Original transcript.',encounterId:41,version:2,dirty:true});
+      await save.saveNow(d.id);
+      const after=drafts.getDraft(d.id);
+      assert.equal(after.saveState,'error');
+      assert.equal(after.encounterId,41);
+      assert.equal(after.version,2);
+      assert.equal(after.transcript,'Original transcript.');
+      assert.equal(save.saveConfirmed(after),false);
+    });
+  }
+
   test('one idempotency key; the version last seen once it exists', async () => {
     const d = drafts.newDraft('encounter', undefined, { createdAt: at, transcript: 'Mum says fever.', patient: { age: '4 years', gender: 'Female', setting: 'ed', cc: '' } });
     await save.saveNow(d.id);
@@ -167,6 +205,41 @@ describe('every save of a note', () => {
 });
 
 describe('a saved encounter, resumed', () => {
+  test('a completed ED encounter opens on the consolidated note, with earlier stages and MDM kept separately', () => {
+    const stages=[{transcript:'First dictation',note:'Earlier stage.'},{transcript:'Second dictation',note:'Last stage.'}];
+    const mdm={problemsAddressed:'Review',risk:'Example'};
+    const partial={stage:2,stages,finalized:true,finalNote:'Full reviewed note.',mdm};
+    const f=save.fromEncounter(enc({enc_type:'ed',status:'final',partial_data:JSON.stringify(partial),generated_note:'Full reviewed note.\n\nMedical Decision Making (2023 E/M):\nMore text.'}));
+    assert.equal(f.note,'Full reviewed note.');
+    assert.equal(f.details.ed.stages[1].note,'Last stage.');
+    assert.deepEqual(f.details.ed.mdm,mdm);
+    const d=drafts.newDraft('ed',undefined,f);
+    const saved=save.saveBody(d);
+    assert.equal(saved.status,'final');
+    assert.equal(saved.generated_note.split('Medical Decision Making').length,2);
+  });
+
+  test('an older ED final with only the saved note and transcript is not turned into an empty draft', () => {
+    const f=save.fromEncounter(enc({enc_type:'ed',status:'final',partial_data:'{}',generated_note:'Existing consolidated note.'}));
+    assert.equal(f.note,'Existing consolidated note.');
+    assert.equal(f.details.ed.finalized,true);
+    const saved=save.saveBody(drafts.newDraft('ed',undefined,f));
+    assert.equal(saved.status,'final');
+    assert.equal(saved.transcript,'T');
+    assert.equal(saved.generated_note,'Existing consolidated note.');
+  });
+  test('opening a saved record and leaving without edits does not post over the server copy', async () => {
+    const f=save.fromEncounter(enc({enc_type:'ed',status:'final',partial_data:'{}',generated_note:'Existing consolidated note.'}));
+    const d=drafts.newDraft('ed',undefined,f);
+    await save.saveNow(d.id);
+    assert.equal(posts().length,0);
+    assert.equal(drafts.getDraft(d.id).version,2);
+    drafts.updateDraft(d.id,{label:'New label'},{edit:true});
+    reply=()=>({status:200,body:{success:true,id:70,version:3}});
+    await save.saveNow(d.id);
+    assert.equal(posts().length,1);
+    assert.equal(drafts.getDraft(d.id).version,3);
+  });
   const enc = (over) => ({ id: 70, label: 'Bed 4', status: 'active', version: 2, created_at: '2026-10-08T09:00:00Z', updated_at: '2026-10-08T09:30:00Z', transcript: 'T', generated_note: 'N', ...over });
 
   test('the website\'s SOAP Note: its type, age and gender', () => {
@@ -226,6 +299,28 @@ describe('a save that takes its time', () => {
       assert.equal(posts().length, 1);
     } finally { restore(); }
   });
+
+  for (const fails of [false, true]) {
+    test(`manual save during autosave waits for the newer text (${fails ? "rejected" : "saved"})`, async () => {
+      const restore = slowly(20);
+      try {
+        const d = drafts.newDraft('encounter', undefined, { createdAt: at, transcript: 'Draft.' });
+        reply = (_path, body) => fails && body.transcript === 'Draft with updates.'
+          ? { status: 500, body: { error: 'Could not save' } }
+          : { status: 200, body: { success: true, id: 64, version: 1 } };
+        const automatic = save.saveNow(d.id);
+        save.editDraft(d.id, { transcript: 'Draft with updates.' });
+        const manual = save.saveNow(d.id);
+        const again = save.saveNow(d.id);
+        await Promise.all([manual, again]);
+        assert.equal(posts().length, 2);
+        assert.equal(posts()[1].body.transcript, 'Draft with updates.');
+        assert.equal(drafts.getDraft(d.id).saveState, fails ? 'error' : 'saved');
+        assert.equal(drafts.getDraft(d.id).dirty, fails);
+        await automatic;
+      } finally { restore(); }
+    });
+  }
 
   test('an edit made while it is on its way goes in the next save', async () => {
     const restore = slowly(15);

@@ -102,10 +102,25 @@ export function toggleStatus(data: SystemsData, key: string, status: Status): Sy
   return { ...data, [`${key}_status`]: current === status ? "" : status };
 }
 
-/** Every shown system at one status (All WNL / All Normal), or all cleared with their notes. */
+/** A new suggestion may omit a system that the clinician has already documented. */
+export function retainFindings(suggested: System[], previous: System[], data: SystemsData): System[] {
+  const keys = new Set(suggested.map((s) => s.key));
+  return [...suggested, ...previous.filter((s) => {
+    if (keys.has(s.key) || !hasFinding(data, s.key)) return false;
+    keys.add(s.key);
+    return true;
+  })];
+}
+
+export function hasFinding(data: SystemsData, key: string): boolean {
+  return !!(data[`${key}_status`] || data[`${key}_note`]?.trim());
+}
+
+/** Fill only untouched rows. The explicit, confirmed Clear action also removes their notes. */
 export function setAll(data: SystemsData, systems: System[], status: Status): SystemsData {
   const next = { ...data };
   for (const s of systems) {
+    if (status && hasFinding(data, s.key)) continue;
     next[`${s.key}_status`] = status;
     if (!status) next[`${s.key}_note`] = "";
   }
@@ -123,7 +138,7 @@ export function formatForAI(systems: System[], data: SystemsData, heading: strin
     const note = data[`${sys.key}_note`] || "";
     if (status === "wnl") lines.push(`  ${sys.label}: NORMAL [domain: ${sys.detail}]`);
     else if (status === "abnormal") lines.push(`  ${sys.label}: ABNORMAL${note ? ` — ${note}` : ""} [domain: ${sys.detail}]`);
-    else lines.push(`  ${sys.label}: Not reviewed`);
+    else lines.push(`  ${sys.label}: ${heading === "Physical Examination" ? "Not examined" : "Not reviewed"}`);
   }
   return hasAny ? lines.join("\n") : "";
 }

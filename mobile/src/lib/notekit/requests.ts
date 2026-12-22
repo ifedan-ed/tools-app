@@ -73,7 +73,7 @@ export const translate = (text: string, target: string) =>
 export const clarify = (body: { document: string; context: string; model?: string }) =>
   api.post<{ success: boolean; questions?: string; error?: string }>("/clarify", body);
 
-/** A document sent to the person's Nextcloud as a file. */
+/** A document sent to the person's Hearth as a file. */
 export const exportToNextcloud = (content: string, type: string) =>
   api.post<{ success: boolean; message?: string; error?: string }>("/nextcloud/export", { content, filename: `${type}-${Date.now()}`, type });
 

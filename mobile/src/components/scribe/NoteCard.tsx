@@ -1,7 +1,7 @@
 // The written note, with every tool the website's note pages have
 // (public/js/app.js): the note to edit in place, its model, Undo and Redo
 // (twenty steps, the website's history), Read (refused while a recording is
-// going — lib/mic.ts), a parent Handout, Nextcloud and Share; then what the
+// going — lib/mic.ts), a parent Handout, Hearth and Share; then what the
 // checks found (facts from the input the note left out, template sections),
 // Don't miss, and the billing codes (a tap copies one). Copy and Refine are
 // in the page's action bar, so each page has one of each.
@@ -26,7 +26,7 @@ export type NoteTools = {
   billing?: { noteType: string; patientAge: string; visitType?: string };
   /** Don't miss (`/dont-miss`), for the HPI and Sick Visit. */
   dontMiss?: { noteType: string; patientAge: string; chiefComplaint: string };
-  /** Sent to Nextcloud as this kind of file ("hpi-encounter"). */
+  /** Sent to Hearth as this kind of file ("hpi-encounter"). */
   nextcloudType?: string;
   /** What's Missing? (Hospital Course). */
   onMissing?: () => void;
@@ -60,8 +60,8 @@ export function NoteCard({ draft, title, text, onText, onUndo, onRedo, features,
     setSending(true);
     try {
       const r = await R.exportToNextcloud(text.trim(), tools.nextcloudType);
-      toast(r.success ? r.message || "Sent to Nextcloud" : r.error || "Export failed", { error: !r.success });
-    } catch { toast("Nextcloud isn't connected", { error: true }); }
+      toast(r.success ? r.message || "Sent to Hearth" : r.error || "Export failed", { error: !r.success });
+    } catch { toast("Hearth isn't connected", { error: true }); }
     setSending(false);
   };
 
@@ -78,14 +78,14 @@ export function NoteCard({ draft, title, text, onText, onUndo, onRedo, features,
           {model ? <Text style={st.pill} numberOfLines={1}>{model}</Text> : null}
           <View style={{ flex: 1 }} />
           {busy ? <ActivityIndicator color={colors.primary} /> : null}
-          {canUndo(draft) ? <IconButton icon="reset" label="Undo" onPress={onUndo} /> : null}
-          {canRedo(draft) ? <IconButton icon="refresh" label="Redo" onPress={onRedo} /> : null}
+          {editable && canUndo(draft) ? <IconButton icon="reset" label="Undo" onPress={onUndo} /> : null}
+          {editable && canRedo(draft) ? <IconButton icon="refresh" label="Redo" onPress={onRedo} /> : null}
         </View>
-        <TextInput style={st.note} value={text} onChangeText={onText} multiline editable={editable} accessibilityLabel="The note" testID="note-text" />
+        <TextInput style={[st.note, !editable && st.readOnly]} value={text} onChangeText={editable ? onText : undefined} multiline editable={editable} accessibilityLabel="The note" testID="note-text" />
         <View style={sc.wrap}>
           {features.read_aloud ? <Tool icon={reading ? "stop" : "wave"} label={reading ? "Stop" : "Read"} onPress={read} /> : null}
           <Tool icon="user" label="Handout" onPress={onHandout} />
-          {tools.nextcloudType && features.nextcloud ? <Tool icon="upload" label="Nextcloud" onPress={toNextcloud} busy={sending} /> : null}
+          {tools.nextcloudType && features.nextcloud ? <Tool icon="upload" label="Hearth" onPress={toNextcloud} busy={sending} /> : null}
           <Tool icon="share" label="Share" onPress={() => { Share.share({ message: text }).catch(() => {}); }} />
           {tools.onMissing ? <Tool icon="info" label="What's Missing?" onPress={tools.onMissing} busy={busy === "clarify"} /> : null}
         </View>
@@ -197,6 +197,7 @@ const st = StyleSheet.create({
   pill: { color: colors.muted, fontSize: 12.5, fontWeight: "700", backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: 999, paddingHorizontal: 8, height: 22, lineHeight: 20, overflow: "hidden", maxWidth: 140 },
   iconBtn: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   note: { minHeight: 240, borderRadius: 10, borderWidth: 1, borderColor: colors.border, padding: 12, fontSize: 16, lineHeight: 24, color: colors.text, textAlignVertical: "top" },
+  readOnly: { minHeight: 80 },
   tool: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   toolText: { color: colors.text, fontSize: 14.5, fontWeight: "700" },
   checks: { backgroundColor: colors.warnBg, borderRadius: 12, padding: 12, gap: 4 },

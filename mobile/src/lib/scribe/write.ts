@@ -20,7 +20,7 @@ import { writeSickVisit } from "../notekit/sickVisit";
 import { writeWellVisit } from "../notekit/wellVisit";
 import { chartOf, edOf, hospitalDetails, hospitalOf, sickOf, wellOf } from "./details";
 import { getDraft, getDrafts, updateDraft, type Draft } from "./drafts";
-import { saveNow } from "./save";
+import { saveConfirmed, saveNow } from "./save";
 import { joinedNotes } from "./store";
 
 type History = { past: string[]; future: string[]; limit: number };
@@ -156,7 +156,7 @@ export async function writeFor(d: Draft, model = typeModel(d.type)): Promise<Wri
       const previousNote = ed.stages.length ? ed.stages[ed.stages.length - 1].note : "";
       const r = await generateEdStage(ed.stage, d.transcript.trim(), p.cc.trim(), p.age.trim(), p.gender, previousNote, model, memoriesOn !== false);
       failed(r, "stage note");
-      if (typeof r.note !== "string") throw new Error("The stage note couldn't be written");
+      if (typeof r.note !== "string" || !r.note.trim()) throw new Error("The stage note couldn't be written");
       const stage: Stage = { transcript: d.transcript.trim(), note: r.note, dontMiss: r.dontMiss || [], model: r.model || "", generatedAt: new Date().toISOString() };
       const n = ed.stage;
       // Only the stage written changes; anything else in the ED state is taken as it is now.
@@ -191,12 +191,20 @@ export async function writeFor(d: Draft, model = typeModel(d.type)): Promise<Wri
 
 // --- ED: stages, then Save & Done ------------------------------------------------------------
 
+/** Consolidation includes written stages only. A transcript can have
+ * arrived or been corrected since the current stage note was written. */
+export function unwrittenStage(d: Draft): boolean {
+  const ed = edOf(d);
+  const text = d.transcript.trim();
+  return !!d.clinicianNotes?.trim() || (!!text && text !== ed.stages[ed.stage - 1]?.transcript?.trim());
+}
+
 /** Add more (next stage): only once the stage being recorded has its note; the transcript box is the next stage's. */
 export function addStage(id: string): boolean {
   const d = getDraft(id);
   if (!d) return false;
   const ed = edOf(d);
-  if (ed.finalized || ed.stages.length < ed.stage) return false;
+  if (busy[id] || ed.finalized || !ed.stages[ed.stage - 1]?.note?.trim() || unwrittenStage(d)) return false;
   updateDraft(id, { details: { ...d.details, ed: { ...ed, stage: ed.stage + 1 } }, transcript: "" }, { edit: true });
   saveNow(id);
   return true;
@@ -205,18 +213,33 @@ export function addStage(id: string): boolean {
 /** Save & Done (with MDM): every stage consolidated into one note with the 2023 E/M MDM; the stages lock. */
 export async function finalizeDraft(id: string, model = ""): Promise<void> {
   const d = getDraft(id);
-  if (!d || busy[id]) return;
+  if (!d || busy[id]) throw new Error("Wait for the current note to finish.");
   const ed = edOf(d);
-  if (ed.finalized || !ed.stages.length) return;
+  if (ed.finalized) throw new Error("This encounter is already finalized.");
+  if (!ed.stages.length || unwrittenStage(d)) throw new Error(`Write the stage ${ed.stage} note to include the latest dictation.`);
+  const empty = ed.stages.findIndex((s) => !s?.note?.trim());
+  if (empty >= 0) throw new Error(`Review the empty stage ${empty + 1} note before finalizing.`);
+  if (d.saveState === "conflict") throw new Error("This note changed elsewhere. Review it before finalizing.");
+  if (d.pendingWrite) throw new Error("Wait for the queued stage note to finish.");
   setBusy(id, "finalize");
   try {
     const r = await finalizeEd(ed.stages, d.patient.cc.trim(), d.patient.age.trim(), d.patient.gender, model || typeModel("ed"));
-    if (!r.success || typeof r.finalNote !== "string") throw new Error(r.error || "Finalize failed");
+    if (!r.success || typeof r.finalNote !== "string" || !r.finalNote.trim()) throw new Error(r.error || "The final note was empty. Review the stages and try again.");
+    const now = getDraft(id);
+    if (!now || now.edits !== d.edits || now.transcript !== d.transcript || now.saveState === "conflict") {
+      throw new Error("This encounter changed. Review the stages before finalizing again.");
+    }
     updateDraft(id, (cur) => ({
       note: r.finalNote as string, noteModel: r.model || cur.noteModel, checks: checksOf(r), status: "final", writtenAt: Date.now(), history: { past: [], future: [] },
       details: { ...cur.details, ed: { ...edOf(cur), finalized: true, finalNote: r.finalNote as string, mdm: r.mdm || null } },
     }), { edit: true });
     await saveNow(id);
+    const saved = getDraft(id);
+    if (!saved || !saveConfirmed(saved)) {
+      if (saved?.saveState === "conflict") throw new Error("Final note not saved. Review the conflicting version before saving.");
+      if (saved?.saveState === "offline") throw new Error("Final note is on this phone. It will save when you reconnect.");
+      throw new Error("Final note not saved. Keep it open and retry the save.");
+    }
   } finally {
     setBusy(id, null);
   }
