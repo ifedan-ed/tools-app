@@ -9,8 +9,11 @@ clinicians, built with Expo and React Native. The app is in `mobile/`.
 ```sh
 cd mobile
 npm ci
-npm start
+npx expo run:ios        # or: npx expo run:android
 ```
+
+[mobile/README.md](mobile/README.md) says more: the layout, the server the
+app talks to, and the checks that work in this copy.
 
 ## Store builds
 
@@ -23,8 +26,9 @@ Each uploaded build is recorded as a release of this repository.
 ## Checks
 
 A branch pushed here runs "App checks" (`.github/workflows/app-checks.yml`):
-types, lint, unit and browser tests, and an Android debug build. Nothing is
-signed or published.
+types, lint, unit and browser tests, and test builds for Android and the
+iPhone simulator. Nothing is signed or published.
 
 This repository is a copy made from the app's own repository, where it is
-developed. Changes are not taken here.
+developed. Changes are not taken here. To report a problem with the
+app, open an issue here.
