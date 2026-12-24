@@ -2,7 +2,7 @@
   "expo": {
     "name": "PedsHub Tools",
     "slug": "pedai",
-    "version": "1.0.6",
+    "version": "1.0.7",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "com.pedshub.tools",
+      "allowBackup": false,
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "backgroundColor": "#2563eb",

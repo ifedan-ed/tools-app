@@ -56,6 +56,7 @@ import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Directory, File, Paths } from "expo-file-system";
 
+import { asideFiles } from "./kept";
 import {
   addRecording, excludeFromBackup, extensionOf, getRecording, queueSaved, recordingsLoaded, RECORDINGS_DIR,
   type Kind, type NoteType, type Target,
@@ -178,14 +179,16 @@ export function deleteRecordingFile(uri: string | null | undefined): void {
   try { const f = new File(uri); if (f.exists) f.delete(); } catch { /* already gone */ }
 }
 
-/** Sign-out: every note, and every file in the folder the recordings that survive a kill go into. */
+/** Sign-out: every note, and every file in the folder the recordings that survive a kill go into, but
+ * those of somebody else the phone keeps work for (lib/kept.ts). */
 export async function clearLiveRecording(): Promise<void> {
   inUse.clear();
   if (!native()) return;
   try { await changeNotes(() => []); } catch { /* storage cleared with the rest */ }
   try {
+    const aside = new Set(await asideFiles());
     const dir = liveDir();
-    if (dir.exists) for (const item of dir.list()) if (item instanceof File) item.delete();
+    if (dir.exists) for (const item of dir.list()) if (item instanceof File && !aside.has(item.name)) item.delete();
   } catch (e) { console.warn("[Recording] could not empty the recording folder", e); }
 }
 
@@ -232,8 +235,11 @@ export function recoverInterrupted(opts: { signedIn: boolean; onRecovered?: () =
 async function recoverNow({ signedIn, onRecovered }: { signedIn: boolean; onRecovered?: () => void }): Promise<void> {
   if (!native()) return;
   let notes: LiveRecording[];
+  let aside: string[];
   try {
     notes = await readNotes();
+    // Noted for somebody who is not signed in now (lib/kept.ts): theirs to find.
+    aside = await asideFiles();
   } catch (e) {
     // Which files are recordings to keep can't be told: none is touched, and the next launch looks again.
     console.warn("[Recording] could not read the recordings noted on the phone; nothing is tidied this time", e);
@@ -241,7 +247,7 @@ async function recoverNow({ signedIn, onRecovered }: { signedIn: boolean; onReco
   }
   // A noted file is never swept away unless it was dealt with: one whose
   // recovery failed is tried again at the next launch.
-  const keep = new Set(notes.map((n) => n.name));
+  const keep = new Set([...aside, ...notes.map((n) => n.name)]);
   let recovered = false;
   for (const live of notes) {
     if (inUse.has(live.id)) continue;

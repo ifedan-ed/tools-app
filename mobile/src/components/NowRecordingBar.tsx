@@ -142,7 +142,7 @@ function lineOne(item: ScribeItem): string {
   }
 }
 
-export function NowRecordingBar({ placement }: { placement: "tabs" | "root" | "launcher" }) {
+export function NowRecordingBar({ placement, locked = false }: { placement: "tabs" | "root" | "launcher"; locked?: boolean }) {
   const items = useScribeItems();
   const ranked = useBarItems();
   const holds = useLauncherHolds();
@@ -226,17 +226,20 @@ export function NowRecordingBar({ placement }: { placement: "tabs" | "root" | "l
     }
   }, [placement, snap.interrupted, snap.phase, snap.durationMs, items]);
 
-  if (placement === "root" && tabs) return null;
+  if (placement === "root" && tabs && !locked) return null;
   // On Scribe home the launcher draws it, as its second row.
   if (placement === "tabs" && holds) return null;
   if (!top || keyboard) return null;
-  if (isItemPage(top, pathname, params.rec)) return null;
+  // Nobody is signed in: a recording going on can be stopped, and nothing says whose it is.
+  if (locked && !live) return null;
+  if (!locked && isItemPage(top, pathname, params.rec)) return null;
 
   const s = top.state;
   const navy = s.k === "recording" || s.k === "paused" || s.k === "unsaved";
   const amber = s.k === "paused" || s.k === "unsaved" || (s.k === "recording" && s.ms >= LAST_MINUTES_AT);
   const more = ranked.length - 1;
   const open = () => {
+    if (locked) return;
     tap();
     if (s.k === "ready" || s.k === "needs") updateDraft(top.id, { opened: true });
     if (s.k === "waiting" || top.orphan) router.navigate("/scribe");
@@ -284,11 +287,11 @@ export function NowRecordingBar({ placement }: { placement: "tabs" | "root" | "l
             : <ActivityIndicator size="small" color={colors.primary} />}
         </View>
         <View style={st.lines}>
-          <Text style={[st.one, { color: textColor }]} numberOfLines={1}>{lineOne(top)}</Text>
+          <Text style={[st.one, { color: textColor }]} numberOfLines={1}>{locked ? "Recording on this phone" : lineOne(top)}</Text>
           <Text style={[st.two, { color: subColor }]} numberOfLines={1}>{lineTwo(top)}</Text>
         </View>
       </Pressable>
-      {more > 0 ? (
+      {more > 0 && !locked ? (
         <Pressable onPress={() => { tap(); router.navigate("/scribe"); }} style={[st.more, navy && st.moreNavy]} hitSlop={8}
           accessibilityRole="button" accessibilityLabel={`${more} more in Scribe`}>
           <Text style={[st.moreText, navy && { color: "#fff" }]}>+{more}</Text>
@@ -322,7 +325,7 @@ export function NowRecordingBar({ placement }: { placement: "tabs" | "root" | "l
 
   return (
     <View style={placement === "root" ? [st.dock, { paddingBottom: insets.bottom + 8 }] : placement === "launcher" ? null : st.above}>
-      {tip && live && s.k === "recording" ? (
+      {tip && live && !locked && s.k === "recording" ? (
         <View style={st.tip}>
           <Text style={st.tipText}>You can leave this screen — recording keeps going. Tap this bar to come back.</Text>
           <Pressable onPress={closeTip} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close the tip"><Icon name="x" size={16} color="#fff" /></Pressable>

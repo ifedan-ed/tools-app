@@ -42,7 +42,12 @@ export default function More() {
   const recordings = useRecordings();
   const unsent = recordings.filter((r) => r.status !== "ready").length;
   const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "here" | "everywhere">("");
+  const leave = async (everywhere: boolean) => {
+    setBusy(everywhere ? "everywhere" : "here");
+    try { await signOut(everywhere); }
+    catch (e: any) { setBusy(""); toast(`Not signed out everywhere: ${e?.message || "try again"}`, { error: true }); }
+  };
   const u = me.data;
   const staff = u && (u.role === "admin" || u.role === "moderator");
   const loses = [count ? `${count} change${count === 1 ? "" : "s"} not yet sent` : "", recordings.length ? `${recordings.length} recording${recordings.length === 1 ? "" : "s"} on this phone${unsent ? ` (${unsent} not transcribed)` : ""}` : ""].filter(Boolean);
@@ -98,7 +103,9 @@ export default function More() {
           {confirm ? (
             <>
               {loses.length ? <Text style={st.warn}>Not synced yet, deleted on sign-out: {loses.join(", ")}</Text> : null}
-              <Button kind="danger" label="Sign out of this phone" icon="logout" busy={busy} onPress={async () => { setBusy(true); await signOut(); }} />
+              <Button kind="danger" label="Sign out of this phone" icon="logout" busy={busy === "here"} onPress={() => leave(false)} />
+              <Button label="Sign out everywhere" icon="devices" busy={busy === "everywhere"} onPress={() => leave(true)} />
+              <Text style={st.rowSub}>Everywhere: every phone and browser signed in to PedsHub Tools as you, this one too.</Text>
               <Button label="Cancel" onPress={() => setConfirm(false)} />
             </>
           ) : (

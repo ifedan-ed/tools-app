@@ -56,7 +56,8 @@ const STOP_AT = 50 * 60_000;
 const KEEP_AWAKE = "pedai-recording";
 
 /** `ready`, `signedIn`: the session (lib/session.tsx), read by app/_layout.tsx — a lost recording
- * is looked for once sign-in has been read, and deleted if nobody is signed in. */
+ * is looked for once sign-in has been read, and deleted if nobody is signed in and nobody's work is
+ * kept for their next sign-in (lib/kept.ts). */
 export function RecorderProvider({ ready = false, signedIn = false }: { ready?: boolean; signedIn?: boolean } = {}) {
   const toast = useToast();
   // Made with VOICE, as always, so the app starts whatever a phone makes of

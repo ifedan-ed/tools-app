@@ -7,7 +7,7 @@
 // belongs, `target`), which happens whether or not the note's page is open,
 // and the recording then leaves this list (deliverTranscripts). Until then it
 // stays on the phone with no expiry, until the person removes it or signs out
-// (clearRecordings) — unlike the server's copies (24 hours for the audio, the
+// (clearRecordings; a session the server ended keeps them, lib/kept.ts) — unlike the server's copies (24 hours for the audio, the
 // auto-delete days for the saved encounter). docs/mobile-app.md.
 //
 // While a recording goes up, how much of it has gone is heard (lib/api.ts
@@ -83,6 +83,8 @@ async function load() {
 let written = true;
 
 async function persist() {
+  // Let go of (dropRecordings): what a send still going has to say is not this list's.
+  if (!loaded) return;
   items = [...items];
   try {
     await AsyncStorage.setItem(KEY, JSON.stringify(items));
@@ -233,6 +235,8 @@ export function processRecordings(): Promise<void> {
       await update(rec.id, { status: "sending", error: undefined });
       try {
         const got = await transcribe(rec);
+        // Put aside meanwhile for its owner (lib/handover.ts), audio and all: it is sent again then.
+        if (!getRecording(rec.id)) break;
         const text = String(got.text || "").trim();
         if (!text) {
           await update(rec.id, { status: "failed", error: "Nothing was heard in this recording", backupId: got.backupId ?? null });
@@ -246,10 +250,10 @@ export function processRecordings(): Promise<void> {
         const status = e instanceof ApiError ? e.status : 0;
         // The server kept the audio even so: a later try sends retry_of rather than keeping a second copy.
         const kept = e instanceof ApiError && e.data?.backupId ? { backupId: Number(e.data.backupId) } : {};
-        // No connection, or the server busy: wait for the next chance.
-        if (status === 0 || status === 408 || status === 429 || status >= 500) {
-          await update(rec.id, { status: "waiting", error: status === 0 ? undefined : e.message, ...kept });
-          if (status === 0) break;
+        // No connection, the session over, or the server busy: wait for the next chance.
+        if (status === 0 || status === 401 || status === 408 || status === 429 || status >= 500) {
+          await update(rec.id, { status: "waiting", error: status === 0 || status === 401 ? undefined : e.message, ...kept });
+          if (status === 0 || status === 401) break;
         } else {
           await update(rec.id, { status: "failed", error: e.message || "Transcription failed", ...kept });
           transcriptSettled(getRecording(rec.id));
@@ -303,6 +307,16 @@ export async function clearRecordings() {
   items.forEach((r) => deleteAudio(r.uri));
   items = [];
   await persist();
+}
+
+/** The phone changing hands (lib/handover.ts): the list is let go of, then read again as storage has it. */
+export function dropRecordings() {
+  loaded = false;
+  items = [];
+}
+export async function reloadRecordings() {
+  await load();
+  listeners.forEach((l) => l());
 }
 
 function snapshot() {
