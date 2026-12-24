@@ -116,6 +116,15 @@ export function startMic(holder: MicHolder, begin: () => Promise<boolean>): Prom
   });
 }
 
+/** The session has ended and the screens are about to go: a dictation or a spoken question going is
+ * stopped and kept, as its own Stop would. The app-wide recorder's recording goes on. */
+export function finishDictations(): Promise<void> {
+  return inTurn(async () => {
+    if (quick) await quick.holder.stop();
+    if (recording && !recording.holder.keeps) await recording.holder.stop();
+  });
+}
+
 /** The audio mode every recorder records in — Scribe's Record, a form's
  * Listen in and Dictate, My Notes' dictation, the Assistant's spoken
  * question: recording allowed, heard with the ringer off, other apps' sound

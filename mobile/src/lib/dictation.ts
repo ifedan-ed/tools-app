@@ -3,8 +3,9 @@
 import { Platform } from "react-native";
 import { File } from "expo-file-system";
 
-import { ApiError, upload } from "./api";
+import { upload } from "./api";
 import { newKey } from "./chats";
+import { currentOwner, sessionOn } from "./kept";
 import { clearLive, liveRecordingLost } from "./liveRecording";
 import { addRecording, extensionOf, queueSaved, type Kind } from "./recordings";
 import { filePart } from "./filePart";
@@ -32,8 +33,9 @@ export const clipKind = (module: string): Kind => (module === "encounter" ? "enc
  * the transcription fails (no connection, the upload stopped, a restart cut
  * the answer off…) the recording is not lost: it goes into Scribe's list
  * (lib/recordings.ts, as Scribe's Record does), which sends it again, and the
- * error says so. Only a 401 discards it (signing out removes every recording
- * on the phone).
+ * error says so. So it does when the session is over by then: the screen its
+ * words were for is gone. Were the phone somebody else's by then, it is
+ * left for its own person instead (lib/kept.ts).
  * `liveId`: a dictation that survives a kill (lib/useDictation.ts `survives`)
  * is noted on the phone under this id (lib/liveRecording.ts) until its audio
  * is dealt with here — deleted, or in Scribe's list on the phone — so a kill
@@ -41,6 +43,9 @@ export const clipKind = (module: string): Kind => (module === "encounter" ? "enc
  * lib/voice.ts SCRIBE_VOICE), sent as what it is (the server makes it an
  * .m4a, src/utils/audioUpload.js). */
 export async function transcribeClip(uri: string, module = "assistant", durationMs = 0, liveId?: string | null): Promise<string> {
+  const whose = currentOwner();
+  const keep = (why: string) => (currentOwner() === whose ? keepClip(uri, module, durationMs, why, liveId) : leaveClip(uri, liveId));
+  if (!sessionOn() && Platform.OS !== "web") throw await keep("You were signed out");
   const form = new FormData();
   if (Platform.OS === "web") {
     const blob = await (await fetch(uri)).blob();
@@ -54,12 +59,13 @@ export async function transcribeClip(uri: string, module = "assistant", duration
   try {
     got = await upload<{ text?: string; backupId?: number | null }>("/transcribe", form);
   } catch (e: any) {
-    if (Platform.OS === "web" || (e instanceof ApiError && e.status === 401)) { deleteClip(uri); await letGo(liveId); throw e; }
-    throw await keepClip(uri, module, durationMs, e?.message || "That couldn't be written down", liveId);
+    if (Platform.OS === "web") throw e;
+    throw await keep(e?.message || "That couldn't be written down");
   }
+  if (!sessionOn() && Platform.OS !== "web") throw await keep("You were signed out");
   const text = String(got.text || "").trim();
   if (text || got.backupId != null) { deleteClip(uri); await letGo(liveId); }
-  else if (Platform.OS !== "web") throw await keepClip(uri, module, durationMs, "Nothing was heard, and the server kept no copy", liveId);
+  else if (Platform.OS !== "web") throw await keep("Nothing was heard, and the server kept no copy");
   return text;
 }
 
@@ -72,6 +78,14 @@ async function letGo(liveId?: string | null) {
 function deleteClip(uri: string) {
   if (Platform.OS === "web") return;
   try { const f = new File(uri); if (f.exists) f.delete(); } catch { /* already gone */ }
+}
+
+// Somebody else is signed in: not theirs to list. A noted one is found when
+// its own person signs in again; the quick microphones' is not kept.
+async function leaveClip(uri: string, liveId?: string | null): Promise<Error> {
+  if (liveId) liveRecordingLost(liveId);
+  else deleteClip(uri);
+  return new Error("You were signed out");
 }
 
 // Into Scribe's list, to be sent again from there; the error the person sees.

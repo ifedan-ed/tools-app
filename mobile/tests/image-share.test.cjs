@@ -122,7 +122,7 @@ test('only the picture last shared is kept: the folder is emptied before each do
   assert.deepEqual(done, []);
 
   const layout = read('mobile/src/app/_layout.tsx');
-  const signOut = layout.slice(layout.indexOf('onSignOut(async () => {'), layout.indexOf('});', layout.indexOf('onSignOut(async () => {')));
+  const signOut = layout.slice(layout.indexOf('onSignOut(async (ended) => {'), layout.indexOf('});', layout.indexOf('onSignOut(async (ended) => {')));
   assert.ok(signOut.includes('clearSharedImages();'), 'signing out removes a shared picture with everything else of the person\'s');
 });
 

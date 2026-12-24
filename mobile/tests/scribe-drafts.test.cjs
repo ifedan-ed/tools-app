@@ -94,8 +94,8 @@ test('signing out deletes every draft; the app\'s sign-out does it', async () =>
   assert.deepEqual([...stored.keys()].filter((k) => k.startsWith('pa:scribeDraft')), []);
   const layout = fs.readFileSync(path.join(__dirname, '../src/app/_layout.tsx'), 'utf8');
   assert.match(layout, /else flushDrafts\(\);/, 'leaving the app writes what is waiting');
-  const signOut = layout.slice(layout.indexOf('onSignOut(async () => {'), layout.indexOf('});', layout.indexOf('onSignOut(async () => {')));
-  assert.match(signOut, /await clearScribeDrafts\(\);/);
+  assert.match(layout, /if \(ended\) await flushDrafts\(\);\n\s*else await forgetWork\(\);/, 'a session the server ended keeps them (tests/session-ended.test.cjs)');
+  assert.match(fs.readFileSync(path.join(__dirname, '../src/lib/handover.ts'), 'utf8'), /await clearScribeDrafts\(\);/);
 });
 
 test('let go of by themselves: a saved draft after the server\'s 7 days, an empty one after an hour; anything unsent is kept', async () => {

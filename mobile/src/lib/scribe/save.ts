@@ -260,7 +260,8 @@ async function saveOnce(id: string): Promise<void> {
     }
   } catch (e: any) {
     const status = e instanceof ApiError ? e.status : 0;
-    if (status === 0) updateDraft(id, { saveState: "offline" });
+    // The session over (401) too: saved at the next sign-in.
+    if (status === 0 || status === 401) updateDraft(id, { saveState: "offline" });
     else if (status === 409) updateDraft(id, { saveState: "conflict", saveError: e.message });
     else if (status === 404 && d.encounterId) {
       // Gone from the server (deleted elsewhere, or expired): saved again as a new encounter.

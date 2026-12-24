@@ -104,10 +104,9 @@ test('no words, but the server kept the recording: deleted; no words and no copy
   assert.equal(disk.get(kept()[0].uri), true);
 });
 
-test('signed out (401): discarded, as signing out removes every recording', async () => {
+test('the session is over (401): kept for the same person\'s next sign-in', async () => {
   const uri = clip(8);
   answering(401, '{"error":"Session revoked"}');
-  await assert.rejects(transcribeClip(uri, 'encounter'), { status: 401 });
-  assert.equal(disk.has(uri), false);
-  assert.equal(kept().length, 0);
+  await assert.rejects(transcribeClip(uri, 'encounter'), { message: "Signed out. The recording is kept in Scribe's list and will be sent again from there" });
+  assert.equal(disk.get(kept()[0].uri), true);
 });

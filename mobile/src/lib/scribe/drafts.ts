@@ -17,7 +17,8 @@
 // idempotency key every save of it sends, and whether it has changes the
 // server doesn't have yet (lib/scribe/save.ts).
 //
-// Drafts are this person's: signing out deletes them (app/_layout.tsx). A
+// Drafts are this person's: signing out deletes them (app/_layout.tsx); a
+// session the server ended keeps them for their next sign-in (lib/kept.ts). A
 // draft is also let go of by itself, as the server lets go of the encounter:
 // one saved, with nothing unsent, is forgotten 7 days after its last change
 // (the server's auto-delete); one with nothing in it at all, an hour after it
@@ -289,6 +290,15 @@ export async function clearScribeDrafts() {
     try { await AsyncStorage.removeItem(k); } catch { /* gone with the rest of the storage */ }
   }
 }
+
+/** The phone changing hands (lib/handover.ts): the drafts are let go of, then read again as storage has them. */
+export function dropDrafts() {
+  [...pendingWrites.keys()].forEach(cancelWrite);
+  items = [];
+  loaded = null;
+  emit();
+}
+export const reloadDrafts = () => draftsLoaded();
 
 export function onDraftsChange(fn: () => void): () => void {
   listeners.add(fn);

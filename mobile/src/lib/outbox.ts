@@ -39,6 +39,7 @@ async function load() {
 }
 
 async function persist() {
+  if (!loaded) return; // let go of (dropOutbox)
   try { await AsyncStorage.setItem(KEY, JSON.stringify(items)); } catch { /* storage full: still in memory */ }
   try { await AsyncStorage.setItem(REFUSED_KEY, JSON.stringify(refusedItems)); } catch { /* still in memory */ }
   listeners.forEach((l) => l());
@@ -159,8 +160,20 @@ export async function drop(key: string) {
   await persist();
 }
 
+/** The phone changing hands (lib/handover.ts): the queue is let go of, then read again as storage has it. */
+export function dropOutbox() {
+  loaded = false;
+  items = [];
+  refusedItems = [];
+}
+export async function reloadOutbox() {
+  await load();
+  listeners.forEach((l) => l());
+}
+
 /** Forget everything waiting, and every refusal (signing out). */
 export async function clear() {
+  await load();
   items = [];
   refusedItems = [];
   await persist();

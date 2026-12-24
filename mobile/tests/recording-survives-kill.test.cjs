@@ -125,6 +125,7 @@ stub('@react-native-async-storage/async-storage', {
       storageLog.push(['set', k]); storage.set(k, v);
     },
     removeItem: async (k) => { storageLog.push(['remove', k]); storage.delete(k); },
+    getAllKeys: async () => [...storage.keys()],
   },
 });
 
@@ -466,8 +467,8 @@ test('Discard throws the file and the note away; sign-out empties the folder Scr
   assert.equal(storage.has(LIVE), false);
   assert.deepEqual(filesIn(scribeDir()), []);
   assert.deepEqual(filesIn(`${DOCS}/recordings`), ['r9.aac'], 'the queue\'s own files are clearRecordings\' to delete');
-  const layout = fs.readFileSync(path.join(SRC, 'app/_layout.tsx'), 'utf8');
-  assert.match(layout, /await clearRecordings\(\);\n(.*\n)?\s*await clearLiveRecording\(\);/, 'run on sign-out, after the queue is cleared');
+  const work = fs.readFileSync(path.join(SRC, 'lib/handover.ts'), 'utf8');
+  assert.match(work, /await clearRecordings\(\);\n(.*\n)?\s*await clearLiveRecording\(\);/, 'run on sign-out, after the queue is cleared');
 });
 
 for (const os of ['ios', 'android']) {
@@ -1257,7 +1258,7 @@ test('an iPhone\'s media services reset mid-dictation: Stop sends the noted file
   assert.deepEqual([app.noted(), filesIn(scribeDir())], [[], []]);
 });
 
-test('signed out while a dictation is sent (401): its file and note go', async () => {
+test('the session ends while a dictation is sent (401): it is kept in Scribe\'s list, its note gone', async () => {
   const app = launch();
   await settle();
   const d = app.dictation(NOTES);
@@ -1265,7 +1266,7 @@ test('signed out while a dictation is sent (401): its file and note go', async (
   d.recorder.speak(10_000);
   phone.upload = () => { throw new ApiError(401, 'Signed out'); };
   await d.finish();
-  assert.deepEqual([app.noted(), app.queue(), filesIn(scribeDir())], [[], [], []]);
+  assert.deepEqual([app.noted(), app.queue().map((r) => r.id), filesIn(scribeDir())], [[], ['rec-1'], []]);
 });
 
 test('a dictation started while a lost recording is still being looked at waits for it', async (t) => {

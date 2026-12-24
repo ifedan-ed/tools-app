@@ -109,10 +109,10 @@ export async function writeDraft(id: string, opts: { model?: string; write?: (d:
     await saveNow(id);
     return "written";
   } catch (e: any) {
-    // Not reached (no connection, or the server unreachable though the phone counts as online): kept, and
+    // Not reached (no connection, or the server unreachable though the phone counts as online), or the session over: kept, and
     // made again when the connection is back, the app comes to the front, every minute while it is open
     // (app/_layout.tsx resync), or when Try again is tapped.
-    if (e instanceof ApiError && e.status === 0) { updateDraft(id, { pendingWrite: true }); return "queued"; }
+    if (e instanceof ApiError && (e.status === 0 || e.status === 401)) { updateDraft(id, { pendingWrite: true }); return "queued"; }
     updateDraft(id, { pendingWrite: false, writeError: e?.message || "The note couldn't be written" });
     throw e;
   } finally {

@@ -16,20 +16,20 @@ import { ToastHost } from "@/components/ui";
 import { createSplitPersister } from "@/lib/cachePersister";
 import { whenScreenDrawn } from "@/lib/firstScreen";
 import { cacheShelf } from "@/lib/cacheShelf";
-import { clearDrafts, holdsPictures } from "@/lib/chats";
+import { holdsPictures } from "@/lib/chats";
 import { initCrashReports, reportCaught } from "@/lib/crash";
 import { forgetAllAnswers } from "@/lib/chatStreams";
 import { clearSharedImages } from "@/lib/imageShare";
-import { clearLiveRecording } from "@/lib/liveRecording";
+import { forgetExpired, forgetWork, handOver } from "@/lib/handover";
 import { useLinkAfterSignIn } from "@/lib/linkAfterSignIn";
 import { isOnline, onOnlineChange } from "@/lib/net";
-import { clear as clearOutbox, flush, onSynced } from "@/lib/outbox";
-import { clearRecordings, processRecordings } from "@/lib/recordings";
+import { flush, onSynced } from "@/lib/outbox";
+import { processRecordings } from "@/lib/recordings";
 import { clearBackupCache } from "@/lib/scribe/backups";
-import { clearScribeDrafts, flushDrafts } from "@/lib/scribe/drafts";
+import { flushDrafts } from "@/lib/scribe/drafts";
 import { saveWaiting } from "@/lib/scribe/save";
 import { writeWaiting } from "@/lib/scribe/write";
-import { onSignOut, SessionProvider, useSession } from "@/lib/session";
+import { onSignIn, onSignOut, SessionProvider, useSession } from "@/lib/session";
 import { colors } from "@/lib/theme";
 import { checkInBackground, updateOnReturn } from "@/lib/updates";
 
@@ -88,22 +88,21 @@ onSynced(() => queryClient.invalidateQueries({ refetchType: "active" }));
 onOnlineChange(resync);
 setInterval(() => { if (AppState.currentState === "active") resync(); }, 60_000);
 
-// Signing out leaves nothing of the person behind on the phone.
-onSignOut(async () => {
+// Signing out leaves nothing of the person behind on the phone. A session the
+// server ended leaves only what was not sent, for their next sign-in.
+onSignOut(async (ended) => {
   // First: an answer still being written would otherwise save into, and show
   // in, the next person's chats.
   forgetAllAnswers();
   queryClient.clear();
   await persister.removeClient();
-  await clearOutbox();
-  await clearRecordings();
-  // The note of a recording going (already discarded by forget()) and every file in the folder Scribe records into.
-  await clearLiveRecording();
-  await clearScribeDrafts();
+  if (ended) await flushDrafts();
+  else await forgetWork();
   clearBackupCache();
-  await clearDrafts();
   clearSharedImages();
 });
+onSignIn(handOver);
+forgetExpired();
 
 const theme = {
   ...DefaultTheme,
@@ -196,10 +195,16 @@ function RootNavigator() {
 }
 
 // The app-wide recorder, told when sign-in has been read and whether anyone is
-// signed in: a recording lost to a kill is looked for then (RecorderProvider).
+// signed in, or somebody's work is kept: a recording lost to a kill is looked for then (RecorderProvider).
 function Recorder() {
-  const { ready, signedIn } = useSession();
-  return <RecorderProvider ready={ready} signedIn={signedIn} />;
+  const { ready, holds, signedIn } = useSession();
+  return <RecorderProvider ready={ready} signedIn={signedIn || holds} />;
+}
+
+// Signed out, the bar shows only a recording that goes on, to stop it.
+function RootBar() {
+  const { signedIn } = useSession();
+  return <NowRecordingBar placement="root" locked={!signedIn} />;
 }
 
 // An error on a screen shows on that screen, with a way to try again, instead
@@ -230,7 +235,7 @@ export default function RootLayout() {
                 <SafeAreaProvider>
                   <RootNavigator />
                 </SafeAreaProvider>
-                <NowRecordingBar placement="root" />
+                <RootBar />
               </View>
               <Recorder />
               <SyncBar />

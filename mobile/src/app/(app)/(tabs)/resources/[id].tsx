@@ -28,6 +28,9 @@ import {
 import { colors, gutter } from "@/lib/theme";
 import { RETIRED_THEME, type Resource } from "@/lib/types";
 
+// Who has it, and how many links to it still work (none said: a server from before links were counted).
+type Sharing = { people: { id: number; name: string | null; email: string }[]; links: number };
+
 export default function ResourceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const rid = Number(id);
@@ -104,16 +107,21 @@ export default function ResourceScreen() {
       return;
     }
   };
-  // Who has opened a share link to it, as the website's Share panel lists them.
-  const people = useQuery({
+  // Who has it through a share link, as the website's Share panel lists them.
+  const sharing = useQuery({
     queryKey: ["resource-shares", rid],
-    queryFn: () => api.get<{ people: { id: number; name: string | null; email: string }[] }>(`/my-resources/${rid}/shares`).then((r) => r.people || []),
+    queryFn: () => api.get<Partial<Sharing>>(`/my-resources/${rid}/shares`).then((r) => ({ people: r.people || [], links: r.links || 0 })),
     enabled: rid > 0 && owned,
   });
   const unshare = (id: number) => act(`unshare:${id}`, async () => {
     await api.del(`/my-resources/${rid}/shares/${id}`);
-    await people.refetch();
-    toast("Removed");
+    await sharing.refetch();
+    toast("Removed. Links made so far no longer work");
+  });
+  const linksOff = () => act("links", async () => {
+    await api.post(`/my-resources/${rid}/share-link/withdraw`);
+    await sharing.refetch();
+    toast("The links no longer work");
   });
 
   const chooseScope = (next: "deck" | "slide") => {
@@ -199,16 +207,19 @@ export default function ResourceScreen() {
           {owned ? (
             <View style={st.formats}>
               <Button icon="share" kind="outline" label="Share link" busy={busy === "link"} style={{ flex: 1 }}
-                onPress={() => act("link", () => shareLink(resource))} />
+                onPress={() => act("link", async () => { await shareLink(resource); await sharing.refetch(); })} />
               {options.data?.nextcloudConnected ? (
                 <Button icon="upload" kind="outline" label="Hearth" busy={busy === "cloud"} style={{ flex: 1 }} onPress={toNextcloud} />
               ) : null}
             </View>
           ) : null}
-          {owned && (people.data || []).length ? (
+          {owned && sharing.data?.links ? (
+            <Button small label="Turn off the links" icon="x" busy={busy === "links"} onPress={linksOff} />
+          ) : null}
+          {owned && (sharing.data?.people || []).length ? (
             <View style={st.people}>
               <Text style={st.label}>Shared with</Text>
-              {(people.data || []).map((p) => (
+              {(sharing.data?.people || []).map((p) => (
                 <View key={p.id} style={st.person}>
                   <View style={{ flex: 1 }}>
                     <Text style={st.personName} numberOfLines={1}>{p.name || p.email}</Text>

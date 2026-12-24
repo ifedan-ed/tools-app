@@ -6,9 +6,15 @@ import NetInfo from "@react-native-community/netinfo";
 import { onlineManager } from "@tanstack/react-query";
 
 let online = true;
+// The phone's connection, and whether sending waits for a sign-in.
+let connected = true;
+let held = false;
 const listeners = new Set<() => void>();
 
-function set(now: boolean) {
+function set(link: boolean, hold = held) {
+  connected = link;
+  held = hold;
+  const now = connected && !held;
   if (now === online) return;
   online = now;
   listeners.forEach((l) => l());
@@ -32,6 +38,13 @@ onlineManager.setEventListener((setOnline) => {
   return off;
 });
 
+/** Nobody is signed in: work kept on the phone waits as it does without a connection, and goes when
+ * this is lifted (lib/session.tsx). */
+export function holdSending(hold: boolean) {
+  set(connected, hold);
+}
+
+/** Whether something can be sent now: the phone is online, and somebody is signed in. */
 export function isOnline() {
   return online;
 }
