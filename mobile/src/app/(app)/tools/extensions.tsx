@@ -9,7 +9,7 @@ import { Icon } from "@/components/Icon";
 import { KeyboardScroll } from "@/components/KeyboardRoom";
 import { Empty, ErrorBox, Loading, tap } from "@/components/ui";
 import { api } from "@/lib/api";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 import type { Extension } from "@/lib/types";
 
 export default function Extensions() {
@@ -27,7 +27,7 @@ export default function Extensions() {
   }, [list.data, q]);
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Pagers & extensions" />
       <View style={st.searchWrap}>
         <View style={st.search}>
@@ -36,7 +36,7 @@ export default function Extensions() {
         </View>
       </View>
       {!list.data ? (list.error ? <ErrorBox message={(list.error as Error).message} onRetry={() => list.refetch()} /> : <Loading />) : (
-        <KeyboardScroll contentContainerStyle={{ padding: gutter, paddingTop: 4, gap: 14, paddingBottom: 40 }}>
+        <KeyboardScroll contentContainerStyle={{ ...page, padding: gutter, paddingTop: 4, gap: 14, paddingBottom: 40 }}>
           {!groups.length ? <Empty icon="callOut" title={q ? "Nothing matches" : "No numbers yet"} /> : null}
           {groups.map(([place, items]) => (
             <View key={place} style={{ gap: 6 }}>

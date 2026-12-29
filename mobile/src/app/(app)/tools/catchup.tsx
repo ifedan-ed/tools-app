@@ -9,14 +9,14 @@ import { Icon } from "@/components/Icon";
 import { ReadingText } from "@/components/ReadingText";
 import { tap } from "@/components/ui";
 import { CATCH_UP, doseLabel } from "@/lib/schedule";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 export default function CatchUp() {
   const [open, setOpen] = useState<string | null>(CATCH_UP[0]?.key ?? null);
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Catch-up schedule" />
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: 10, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ ...page, padding: gutter, gap: 10, paddingBottom: 40 }}>
         {CATCH_UP.map((v) => {
           const isOpen = open === v.key;
           return (

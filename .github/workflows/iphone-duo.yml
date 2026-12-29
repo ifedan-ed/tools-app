@@ -1,0 +1,70 @@
+# The app on the folding iPhone (iPhone Duo), for the iphone-duo branch only:
+# the iPhone project compiled with Xcode 27.1 as a store build is (Release),
+# for the simulator, then opened there and photographed. Nothing here is
+# uploaded to a store or published, and no secret is used.
+name: iPhone Duo
+
+on:
+  push:
+    branches: ["iphone-duo", "**/iphone-duo"]
+    # A change to the browser tests alone needs no Mac.
+    paths: ["mobile/**", "!mobile/e2e/*.spec.js", ".github/workflows/iphone-duo.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-duo
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: "1"
+  SENTRY_DISABLE_AUTO_UPLOAD: "true"
+  EXPO_PUBLIC_E2E: "1"
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      - name: Runtime version
+        run: |
+          hash=$(npx expo-updates fingerprint:generate --platform ios | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(JSON.parse(s).hash))')
+          echo "EXPO_UPDATES_FINGERPRINT_OVERRIDE=$hash" >> "$GITHUB_ENV"
+      # This simulator app talks to the stand-in server of the walk below
+      # (e2e/sim-server.js, example data) and to nothing else.
+      - name: Example server
+        run: |
+          sed -i '' 's#"https://app.pedshub.com"#"http://127.0.0.1:8787"#' src/lib/session.tsx
+          grep -n 'http://127.0.0.1:8787' src/lib/session.tsx
+      - run: npx expo prebuild --platform ios --clean
+      - name: Scene support is in the project
+        run: grep -A12 UIApplicationSceneManifest ios/*/Info.plist
+      - name: iPhone release build, for the simulator
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          app=$(basename *.xcworkspace .xcworkspace)
+          xcodebuild -version
+          xcodebuild -workspace "$app.xcworkspace" -scheme "$app" -configuration Release -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath build ARCHS=arm64 CODE_SIGN_IDENTITY=- build \
+            > "$RUNNER_TEMP/xcode.log" 2>&1 || { grep -nE "error:|BUILD FAILED" "$RUNNER_TEMP/xcode.log" | head -40; tail -40 "$RUNNER_TEMP/xcode.log"; exit 1; }
+          tail -3 "$RUNNER_TEMP/xcode.log"
+          mkdir -p "$RUNNER_TEMP/app" && cp -R build/Build/Products/Release-iphonesimulator/*.app "$RUNNER_TEMP/app/"
+          tar -C "$RUNNER_TEMP/app" -czf "$RUNNER_TEMP/app.tgz" .
+      # In the same job as the build: a Mac is waited for once. The built app on
+      # the folding iPhone's simulator, both displays photographed on each
+      # screen: as it starts, then with the inner display on, the outer one off.
+      - name: Walk
+        working-directory: .
+        run: bash mobile/e2e/sim-walk.sh "$RUNNER_TEMP/app.tgz" pedai "e2e-signin?token=sample" "assistant=" "tools=tools" "bp=tools/calc/bp" "bedside=tools/bedside" "scribe=scribe" "resource=resources/1" "more=more"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures, path: shots, retention-days: 7 }

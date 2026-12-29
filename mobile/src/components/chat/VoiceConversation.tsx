@@ -125,7 +125,7 @@ const Body = forwardRef<VoiceHandle, { lastQuestion?: string; onAsk: (q: string)
 
   const sub = note || VOICE_SUB[shown] || "";
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={st.screen} testID="voice-conversation">
+    <SafeAreaView edges={["top", "bottom", "left", "right"]} style={st.screen} testID="voice-conversation">
       <View style={st.head}>
         <Text style={st.title} accessibilityRole="header">Voice conversation</Text>
         <Pressable onPress={end} style={st.end} hitSlop={8} accessibilityRole="button" accessibilityLabel="End">

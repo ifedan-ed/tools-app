@@ -36,7 +36,7 @@ export default function NoteScreen() {
   if (isNew) return <Editor startDictating={dictateAsked(dictate)} />;
   if (!q.data) {
     return (
-      <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
         <Header title="Note" />
         {q.error ? <ErrorBox message={(q.error as Error).message} onRetry={() => q.refetch()} /> : <Loading />}
       </SafeAreaView>
@@ -117,7 +117,7 @@ function Editor({ note, startDictating }: { note?: Note; startDictating?: boolea
   const busy = dictation.state === "transcribing" || writing;
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.card }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.card }}>
       <Header title={note ? "Note" : "New note"} right={
         <>
           {!listening && !busy ? <HeaderButton icon="mic" label="Dictate" onPress={() => { tap(); dictation.start(); }} /> : null}

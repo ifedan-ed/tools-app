@@ -7,24 +7,24 @@ import { Header } from "@/components/Header";
 import { ReadingText } from "@/components/ReadingText";
 import { Chip, Segmented } from "@/components/ui";
 import { BY_VACCINE, VISITS, doseLabel, vaccineName } from "@/lib/schedule";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 export default function Vaccines() {
   const [view, setView] = useState<"age" | "vaccine">("age");
   const [visitId, setVisitId] = useState(VISITS.find((v) => v.id === "2mo")?.id || VISITS[0].id);
   const visit = VISITS.find((v) => v.id === visitId) || VISITS[0];
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Vaccine schedule" />
-      <View style={{ paddingHorizontal: gutter, paddingTop: 12 }}>
+      <View style={{ ...page, paddingHorizontal: gutter, paddingTop: 12 }}>
         <Segmented value={view} options={[["age", "By age"], ["vaccine", "By vaccine"]]} onChange={setView} />
       </View>
       {view === "age" ? (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={st.ages}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ ...page, flexGrow: 0 }} contentContainerStyle={st.ages}>
             {VISITS.map((v) => <Chip key={v.id} label={v.label} on={v.id === visit.id} onPress={() => setVisitId(v.id)} />)}
           </ScrollView>
-          <ScrollView contentContainerStyle={{ padding: gutter, paddingTop: 4, gap: 10, paddingBottom: 40 }}>
+          <ScrollView contentContainerStyle={{ ...page, padding: gutter, paddingTop: 4, gap: 10, paddingBottom: 40 }}>
             <Text style={st.h2}>{visit.label}</Text>
             {visit.doses.map((d, i) => (
               <View key={d.vaccine + i} style={st.card}>
@@ -39,7 +39,7 @@ export default function Vaccines() {
           </ScrollView>
         </>
       ) : (
-        <ScrollView contentContainerStyle={{ padding: gutter, gap: 10, paddingBottom: 40 }}>
+        <ScrollView contentContainerStyle={{ ...page, padding: gutter, gap: 10, paddingBottom: 40 }}>
           {BY_VACCINE.map((v) => (
             <View key={v.key} style={st.card}>
               <Text style={st.name}>{v.name}</Text>

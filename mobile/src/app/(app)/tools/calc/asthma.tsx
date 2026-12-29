@@ -17,7 +17,7 @@ import { Segmented, tap, useToast } from "@/components/ui";
 import { asthma, emptyInput, summaryAsHtml, type AsthmaInput, type BandId, type Tone } from "@/lib/asthma";
 import { shareText } from "@/lib/chatExport";
 import { canPrintPdf, pdfFromHtml } from "@/lib/print";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 type Mode = "review" | "acute";
 
@@ -183,9 +183,9 @@ export default function Asthma() {
   const barLabel = mode === "acute" ? (acute?.label || "Result") : (level?.label || "Result");
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Asthma assessment" subtitle="GINA 2026" />
-      <ScrollView ref={scroll} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingBottom: 48 }} keyboardShouldPersistTaps="handled" testID="asthma-scroll">
+      <ScrollView ref={scroll} stickyHeaderIndices={[1]} contentContainerStyle={{ ...page, paddingBottom: 48 }} keyboardShouldPersistTaps="handled" testID="asthma-scroll">
         <View style={{ paddingHorizontal: gutter, paddingTop: 12, gap: 10 }}>
           <Segmented value={mode} options={[["review", "Control review"], ["acute", "Acute exacerbation"]]} onChange={(m) => { setMode(m); setFindings({}); }} />
         </View>

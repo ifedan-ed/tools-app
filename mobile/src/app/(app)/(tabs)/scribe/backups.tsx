@@ -21,7 +21,7 @@ import { Button, Empty, ErrorBox, Loading, tap, useToast } from "@/components/ui
 import { noteType, type TypeId } from "@/lib/noteTypes";
 import { deleteBackup, destinationOf, downloadAndShareBackup, listBackups, transcribeInto, type Backup } from "@/lib/scribe/backups";
 import { notePage } from "@/lib/scribe/routes";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 const hhmm = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
 /** "Today 10:42", "Yesterday 22:10" — or mid-sentence ("kept until today 22:42", "tomorrow 10:42"). */
@@ -73,7 +73,7 @@ export default function AudioBackups() {
   const list = backups.data || [];
 
   return (
-    <SafeAreaView edges={["top"]} style={st.screen}>
+    <SafeAreaView edges={["top", "left", "right"]} style={st.screen}>
       <Header title="Audio Backups" />
       <ScrollView contentContainerStyle={st.body}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await backups.refetch().catch(() => {}); setRefreshing(false); }} />}>
@@ -130,7 +130,7 @@ export default function AudioBackups() {
 
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  body: { padding: gutter, gap: 12, paddingBottom: 30 },
+  body: { ...page, padding: gutter, gap: 12, paddingBottom: 30 },
   info: { backgroundColor: colors.primarySoft, borderRadius: 12, padding: 12 },
   infoText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   card: { backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, overflow: "hidden" },

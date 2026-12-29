@@ -10,7 +10,7 @@ import { KeyboardScroll } from "@/components/KeyboardRoom";
 import { ReadingText } from "@/components/ReadingText";
 import { Chip } from "@/components/ui";
 import { calc } from "@/lib/calc";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 function num(s: string): number | null {
   const v = parseFloat(s.replace(",", "."));
@@ -113,9 +113,9 @@ export default function Calculators() {
   const burn = wt && num(tbsa) ? calc.parkland(wt, num(tbsa) as number) : null;
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Quick calculators" />
-      <KeyboardScroll contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 40 }}>
+      <KeyboardScroll contentContainerStyle={{ ...page, padding: gutter, gap: 12, paddingBottom: 40 }}>
         <View style={st.inputs}>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <Field label="Age" value={years} onChange={setYears} unit="years" placeholder="0" />

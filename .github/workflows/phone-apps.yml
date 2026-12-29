@@ -88,7 +88,7 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
           platforms = ["ios", "android"] if os.environ["PLATFORM"] == "both" else [os.environ["PLATFORM"]]
-          runner = {"ios": "macos-26", "android": "ubuntu-24.04"}
+          runner = {"ios": "xcode-27", "android": "ubuntu-24.04"}
           include = [{"platform": p, "runner": runner[p]} for p in platforms]
           print("matrix=" + json.dumps({"include": include}))
           PY

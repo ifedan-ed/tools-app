@@ -4,6 +4,7 @@
 // screen at iPhone size when SHOTS_DIR is set (the design review's folder).
 const fs = require('fs');
 const path = require('path');
+const { expect } = require('@playwright/test');
 
 /** Counts the app's MediaRecorders, so "never two at once" can be checked. */
 async function countRecorders(context) {
@@ -48,15 +49,20 @@ const NAMES = {
 };
 const ID = Object.fromEntries(Object.entries(NAMES).map(([k, v]) => [v, k]));
 
+/** The sheet has closed. Until it has, the browser build's Modal (react-native-web) holds the focus and then
+ * gives it back to the button that opened it, out of a field typed in meanwhile; the phones have no such code. */
+const sheetGone = (page) => expect(page.getByLabel('Close Choose a note', { exact: true })).toHaveCount(0);
+
 /** Scribe's launcher: "Choose a note", then the type (by id or name) — or one of its sub-choices ("PICU Daily Progress (by system)"). */
 async function chooseNote(page, type, sub) {
   const id = ID[type] || type;
   await page.getByLabel(/^Note: .+\. Change$/).click();
   if (sub) await page.getByLabel(`${NAMES[id]}, ${sub}`, { exact: true }).click();
   else await page.getByTestId(`note-type-${id}`).click();
+  await sheetGone(page);
 }
 
 /** The iPhone size the design was drawn at. */
 const IPHONE = { viewport: { width: 393, height: 852 } };
 
-module.exports = { countRecorders, recording, scribeServer, shot, chooseNote, NAMES, IPHONE };
+module.exports = { sheetGone, countRecorders, recording, scribeServer, shot, chooseNote, NAMES, IPHONE };

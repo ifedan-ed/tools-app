@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BedsideFrame } from "@/components/BedsideFrame";
 import { num } from "@/components/calc";
@@ -27,7 +27,7 @@ export default function BedsideArea() {
   };
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title={area.title} right={kg && kg > 0 ? <Text style={st.kg}>{kg} kg</Text> : null} />
       <BedsideFrame html={html} onMessage={onMessage} />
       <Picture picture={picture} onClose={() => setPicture(null)} />
@@ -37,7 +37,8 @@ export default function BedsideArea() {
 
 // A pathway picture across the screen; Zoom doubles it for reading, scrolling both ways.
 function Picture({ picture, onClose }: { picture: { src: string; title: string } | null; onClose: () => void }) {
-  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const width = useWindowDimensions().width - insets.left - insets.right;
   const [zoom, setZoom] = useState(false);
   const source = picture ? PICTURES[picture.src] : null;
   const [ratio, setRatio] = useState(1.4);

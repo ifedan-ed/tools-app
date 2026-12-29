@@ -10,14 +10,14 @@ import { Header } from "@/components/Header";
 import { KeyboardScroll } from "@/components/KeyboardRoom";
 import { ReadingText } from "@/components/ReadingText";
 import { tap } from "@/components/ui";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 /** A calculator page: the header, then its panels in a scroll that stays clear of the keyboard. */
 export function CalcScreen({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title={title} />
-      <KeyboardScroll contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 48 }}>
+      <KeyboardScroll contentContainerStyle={{ ...page, padding: gutter, gap: 12, paddingBottom: 48 }}>
         {children}
       </KeyboardScroll>
     </SafeAreaView>

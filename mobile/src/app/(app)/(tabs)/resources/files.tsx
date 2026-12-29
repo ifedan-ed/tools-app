@@ -16,7 +16,7 @@ import { Icon } from "@/components/Icon";
 import { Button, Empty, ErrorBox, useToast } from "@/components/ui";
 import { NotYet } from "@/components/Skeleton";
 import { when } from "@/lib/format";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 import {
   deleteUpload, pickFiles, isBusy, listUploads, sendAll, sendFile, sizeLabel, statusLine, usageLine,
   type Picked, type Upload, UPLOADS_KEY,
@@ -74,7 +74,7 @@ export default function MyFiles() {
   const going = Object.entries(sending);
   const data = q.data;
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="My files" subtitle={usageLine(data?.usage || null) || undefined} />
       {data === undefined && !q.error ? <NotYet paused={q.fetchStatus === "paused"} /> : q.error && !data ? (
         <ErrorBox message={(q.error as Error).message} onRetry={() => q.refetch()} />
@@ -82,7 +82,7 @@ export default function MyFiles() {
         <FlatList
           data={data?.uploads || []}
           keyExtractor={(u) => u.id}
-          contentContainerStyle={{ padding: gutter, gap: 10, paddingBottom: 40 }}
+          contentContainerStyle={{ ...page, padding: gutter, gap: 10, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => q.refetch()} tintColor={colors.primary} />}
           ListHeaderComponent={
             <View style={{ gap: 10 }}>

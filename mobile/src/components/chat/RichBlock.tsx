@@ -62,7 +62,7 @@ export function RichBlock({ kind, source, language }: { kind: RichKind; source: 
         <View pointerEvents="none" style={{ height }}>{view(height)}</View>
       </Pressable>
       <Modal visible={full} animationType="slide" presentationStyle="fullScreen" onRequestClose={() => setFull(false)}>
-        <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.card }}>
+        <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.card }}>
           <View style={st.head}>
             <Text style={st.title}>{LABEL[kind]}</Text>
             <Pressable onPress={() => Share.share({ message: source }).catch(() => {})} style={st.headBtn} accessibilityRole="button" accessibilityLabel="Share">

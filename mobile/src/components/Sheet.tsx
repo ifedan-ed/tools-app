@@ -25,6 +25,7 @@ export function Sheet({ open, title, onClose, children, tall, grabber, closeLabe
   onDismiss?: () => void;
   testID?: string;
 }) {
+  const { left, right } = useSafeAreaInsets();
   const close = closeLabel || (title ? `Close ${title}` : "Close menu");
   // The panel keeps clear of the phone's bottom edge (the home indicator)
   // through a safe-area provider of its own, measuring the whole screen: the
@@ -36,7 +37,7 @@ export function Sheet({ open, title, onClose, children, tall, grabber, closeLabe
       <SafeAreaProvider>
         <Room>
           <Pressable style={st.backdrop} onPress={onClose} accessibilityLabel={close} />
-          <SafeAreaView edges={{ bottom: "maximum" }} style={[st.panel, tall && { height: "88%" }, { paddingBottom: PANEL_BOTTOM }]} testID={testID}>
+          <SafeAreaView edges={{ bottom: "maximum" }} style={[st.panel, tall && { height: "88%" }, { paddingBottom: PANEL_BOTTOM, paddingLeft: left, paddingRight: right }]} testID={testID}>
             {grabber ? <View style={st.grabber} /> : null}
             {title ? (
               <View style={st.head}>

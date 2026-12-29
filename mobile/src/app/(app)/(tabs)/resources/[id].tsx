@@ -13,7 +13,7 @@ import { FlatList, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions,
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { DrawOn } from "@/components/DrawOn";
 import { Header } from "@/components/Header";
@@ -54,9 +54,11 @@ export default function ResourceScreen() {
     retry: false,
     staleTime: 5 * 60_000,
   });
-  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const width = useWindowDimensions().width - insets.left - insets.right;
   const [stage, setStage] = useState(0);
   const [page, setPage] = useState(1);
+  const pagesList = useRef<FlatList<number>>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const options = useQuery({ queryKey: ["resource-options"], queryFn: resourceOptions, staleTime: 10 * 60_000 });
   const [modifying, setModifying] = useState(false);
@@ -172,19 +174,22 @@ export default function ResourceScreen() {
   const numbers = Array.from({ length: pages }, (_, i) => i + 1);
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title={resource?.title || "Resource"} />
       <View style={st.stage} onLayout={(e) => setStage(e.nativeEvent.layout.height)}>
         {preview.isLoading ? <Loading label="Rendering pages…" /> : preview.error ? (
           <ErrorBox message={(preview.error as Error).message} onRetry={() => preview.refetch()} />
         ) : pages && stage ? (
           <FlatList
+            ref={pagesList}
             data={numbers}
             horizontal
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             keyExtractor={(n) => String(n)}
             getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
+            // A window that changes width (a folding iPhone opened or closed) lays the pages out anew: stay on the one shown.
+            onContentSizeChange={() => pagesList.current?.scrollToOffset({ offset: width * (page - 1), animated: false })}
             onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / width) + 1)}
             renderItem={({ item: n }) => (
               <View style={{ width, height: stage, padding: 10 }}>

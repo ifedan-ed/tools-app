@@ -7,7 +7,7 @@ import { Header } from "@/components/Header";
 import { ReadingText } from "@/components/ReadingText";
 import { Chip } from "@/components/ui";
 import vitals from "@/reference/vitals.json";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 type Group = { label: string; hr: { awake: string; sleeping: string }; rr: string; sbp: string; dbp: string; temp: string; weight: string; spo2: string; notes?: string[] };
 const GROUPS = vitals.ageGroups as Record<string, Group>;
@@ -27,9 +27,9 @@ export default function Vitals() {
     ["Typical weight", g.weight],
   ];
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Vital signs by age" />
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ ...page, padding: gutter, gap: 12, paddingBottom: 40 }}>
         <View style={st.chips}>{keys.map((k) => <Chip key={k} label={GROUPS[k].label} on={k === key} onPress={() => setKey(k)} />)}</View>
         <View style={st.card}>
           <Text style={st.title}>{g.label}</Text>

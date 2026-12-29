@@ -43,7 +43,7 @@ export function SourcesSheet({ sources, focus, onClose, question, isAdmin = fals
   const list = sources || [];
   return (
     <Modal visible={!!sources} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.card }} testID="sources-sheet">
+      <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.card }} testID="sources-sheet">
         <View style={st.head}>
           <Text style={st.h1} accessibilityRole="header">Sources</Text>
           <Text style={st.count}>{list.length || ""}</Text>

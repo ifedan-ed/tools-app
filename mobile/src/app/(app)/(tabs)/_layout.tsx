@@ -60,7 +60,8 @@ export default function TabsLayout() {
         tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.muted,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
+        // The whole width: a folding iPhone's clock strip is empty down here, and keeping off it cut the tabs' names short.
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border, paddingHorizontal: 0 },
         tabBarLabelStyle: { fontSize: 11.5, fontWeight: "700" },
       }}
     >

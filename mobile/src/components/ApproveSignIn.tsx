@@ -76,7 +76,7 @@ export function ApproveSignIn({ linked }: { linked?: string }) {
   };
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Approve a sign-in" onBack={() => (router.canGoBack() ? router.back() : router.replace("/more"))} />
       <KeyboardRoom>
         <ScrollView contentContainerStyle={{ padding: gutter, gap: 14 }} keyboardShouldPersistTaps="handled">

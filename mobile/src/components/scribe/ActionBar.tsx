@@ -4,7 +4,7 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
-import { colors } from "@/lib/theme";
+import { colors, page } from "@/lib/theme";
 import { Icon, type IconName } from "../Icon";
 import { tap } from "../ui";
 
@@ -54,7 +54,7 @@ export function BarWaiting({ label }: { label: string }) {
 
 const st = StyleSheet.create({
   bar: { backgroundColor: colors.card, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 8 },
-  row: { flexDirection: "row", gap: 10 },
+  row: { ...page, flexDirection: "row", gap: 10 },
   btn: { minHeight: 56, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 14 },
   text: { fontSize: 16, fontWeight: "700" },
   wrapText: { fontSize: 15, lineHeight: 19, textAlign: "center", flexShrink: 1 },

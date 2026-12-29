@@ -6,7 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Icon, type IconName } from "@/components/Icon";
 import { tap } from "@/components/ui";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 type Tool = { href: Href; icon: IconName; title: string; color: string };
 
@@ -51,8 +51,8 @@ const GROUPS: { title: string; tools: Tool[] }[] = [
 
 export default function Tools() {
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView contentContainerStyle={{ ...page, paddingBottom: 30 }}>
         <Text style={st.h1}>Tools</Text>
         {GROUPS.map((g) => (
           <View key={g.title}>

@@ -16,7 +16,7 @@ import { when } from "@/lib/format";
 import { dismissRefused, onChange, pending, refused, waiting } from "@/lib/outbox";
 import { useRecordings } from "@/lib/recordings";
 import { useSession } from "@/lib/session";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 import type { User } from "@/lib/types";
 
 function Row({ icon, title, sub, onPress, inApp }: { icon: IconName; title: string; sub?: string; onPress: () => void; inApp?: boolean }) {
@@ -53,8 +53,8 @@ export default function More() {
   const loses = [count ? `${count} change${count === 1 ? "" : "s"} not yet sent` : "", recordings.length ? `${recordings.length} recording${recordings.length === 1 ? "" : "s"} on this phone${unsent ? ` (${unsent} not transcribed)` : ""}` : ""].filter(Boolean);
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView contentContainerStyle={{ ...page, paddingBottom: 40 }}>
         <Text style={st.h1}>More</Text>
         <View style={st.card}>
           <View style={st.avatar}><Text style={st.avatarText}>{(u?.name || u?.email || "?").slice(0, 1).toUpperCase()}</Text></View>

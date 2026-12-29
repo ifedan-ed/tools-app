@@ -18,7 +18,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { noteType, useNoteChoice, variantOf, type TypeId } from "@/lib/noteTypes";
 import { NowRecordingBar, useBarItems } from "../NowRecordingBar";
-import { colors } from "@/lib/theme";
+import { colors, page } from "@/lib/theme";
 import { Icon } from "../Icon";
 import { Segmented, tap } from "../ui";
 import { NoteTypeSheet } from "./NoteTypeSheet";
@@ -73,7 +73,9 @@ export function Launcher({ onCapture, onType, onNew, holdsBar }: {
       </View>
       {live ? <Text style={st.caption}>{top.state.k === "unsaved" ? "Save this recording before starting another." : "One recording at a time — starting another saves this one."}</Text> : null}
       {def.variants && !live ? (
-        <Segmented value={variant || def.variants[0].id} onChange={(v) => choose(def.id, v)} options={def.variants.map((v) => [v.id, v.label, v.full])} compact />
+        <View style={page}>
+          <Segmented value={variant || def.variants[0].id} onChange={(v) => choose(def.id, v)} options={def.variants.map((v) => [v.id, v.label, v.full])} compact />
+        </View>
       ) : null}
       {bar ? <NowRecordingBar placement="launcher" /> : (
       <View style={st.row}>
@@ -110,7 +112,7 @@ const st = StyleSheet.create({
     paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, gap: 10,
     shadowColor: "#111827", shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 8,
   },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
+  row: { ...page, flexDirection: "row", alignItems: "center", gap: 10 },
   selector: { flex: 1, flexDirection: "row", alignItems: "center", gap: 6, minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 8, paddingVertical: 6 },
   selName: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
   also: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, maxWidth: "43%", paddingHorizontal: 8, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border },

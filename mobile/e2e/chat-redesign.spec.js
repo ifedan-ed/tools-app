@@ -755,6 +755,7 @@ test('Patient take home, from an earlier answer\'s row: that answer; Copy, Expor
   await H.shot(page, 'answer-actions-row');
   await first.getByTestId('answer-takehome').click();
   const sheet = page.getByTestId('takehome-sheet');
+  await expect.poll(() => api.calls('/clinical-assistant/patient-takehome').length).toBe(1);
   expect(api.calls('/clinical-assistant/patient-takehome')[0].body.answer).toBe(H.CROUP[1].content);
   await expect(sheet.getByText('Keep them calm', { exact: false })).toBeVisible();
   for (const b of ['Copy', 'Export PDF', 'Share']) await expect(sheet.getByRole('button', { name: b, exact: true })).toBeVisible();

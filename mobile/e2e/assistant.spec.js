@@ -56,7 +56,7 @@ test('a photo goes with the question, smaller, and stays with it', async ({ page
   await page.getByTestId('plus-photos').click();
   await (await chooser).setFiles(photo);
   await expect(page.getByLabel('Remove photo 1')).toBeVisible();
-  await page.getByLabel('Send').click();
+  await page.getByLabel('Send', { exact: true }).click();
   await expect(page.getByText('Looks like scabies', { exact: false })).toBeVisible();
 
   const asked = api.calls('/clinical-assistant/chat/stream')[0].body;

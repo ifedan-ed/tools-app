@@ -767,7 +767,7 @@ export function ChatScreen() {
   };
 
   return (
-    <SafeAreaView edges={["top"]} style={[st.screen, wide && { flexDirection: "row" }]}>
+    <SafeAreaView edges={["top", "left", "right"]} style={[st.screen, wide && { flexDirection: "row" }]}>
       {wide && (sidebar || drawer) ? <ChatDrawer open docked onClose={() => { setSidebar(false); setDrawer(false); }} {...drawerProps} /> : null}
       <View style={{ flex: 1 }} {...edgePan.panHandlers} testID="chat-screen">
         <ChatHeader

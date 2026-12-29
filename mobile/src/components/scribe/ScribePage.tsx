@@ -39,7 +39,7 @@ import { forgetDraft, useScribeItem } from "@/lib/scribe/store";
 import {
   clarifyNote, logCopy, needOf, refineNote, setMemoriesFeature, shortenNote, stepNote, useNoteBusy, withNote, writeDraft,
 } from "@/lib/scribe/write";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 import { Confirm } from "../Confirm";
 import { Header, HeaderButton } from "../Header";
 import { Icon, type IconName } from "../Icon";
@@ -88,7 +88,7 @@ export function ScribePage({ id, focus }: { id: string; focus?: string }) {
 
   if (id.startsWith("enc-")) {
     return (
-      <SafeAreaView edges={["top"]} style={st.screen}>
+      <SafeAreaView edges={["top", "left", "right"]} style={st.screen}>
         <Header title="Encounter" />
         {lookup ? <Empty icon="info" title="Couldn't open it" text={lookup} /> : <Loading />}
       </SafeAreaView>
@@ -96,7 +96,7 @@ export function ScribePage({ id, focus }: { id: string; focus?: string }) {
   }
   if (!item) {
     return (
-      <SafeAreaView edges={["top"]} style={st.screen}>
+      <SafeAreaView edges={["top", "left", "right"]} style={st.screen}>
         <Header title="Scribe" />
         <Empty icon="note" title="This note is no longer on the phone" text="It may have been deleted, here or on the website." />
       </SafeAreaView>
@@ -332,7 +332,7 @@ function Page({ item, focus, online, features, busy, toast }: {
     `${d.transcript.trim().split(/\s+/).filter(Boolean).length} words`].filter(Boolean).join(" · ");
 
   return (
-    <SafeAreaView edges={["top"]} style={st.screen} onTouchStart={keepFocus}>
+    <SafeAreaView edges={["top", "left", "right"]} style={st.screen} onTouchStart={keepFocus}>
       <Header title={d.label.trim() || def.name} subtitle={`${section.subtitle?.(d) || def.name} · ${saveText.text}`} subtitleColor={saveText.warn ? colors.warnFg : undefined}
         onBack={() => (router.canGoBack() ? router.back() : router.replace("/scribe"))}
         right={<HeaderButton icon="more" label="More" onPress={() => { tap(); setMenu(true); }} />} />
@@ -459,7 +459,7 @@ function MenuRow({ icon, label, onPress, danger }: { icon: IconName; label: stri
 
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  body: { padding: gutter, gap: 12, paddingBottom: 24 },
+  body: { ...page, padding: gutter, gap: 12, paddingBottom: 24 },
   hint: { color: colors.warnFg, fontSize: 13.5, fontWeight: "600" },
   conflict: { backgroundColor: colors.dangerSoft, borderRadius: 12, borderWidth: 1, borderColor: colors.dangerBd, padding: 12, gap: 10 },
   writeError: { backgroundColor: colors.dangerSoft, borderRadius: 12, borderWidth: 1, borderColor: colors.dangerBd, padding: 12, gap: 10 },

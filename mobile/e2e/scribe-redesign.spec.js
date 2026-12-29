@@ -4,7 +4,7 @@
 // Scribe tab's badge, and a failed transcription rescued from the server's
 // backup. Screenshots of each screen go to SHOTS_DIR when it is set.
 const { test, expect } = require('./fixtures');
-const { chooseNote, countRecorders, recording, scribeServer, shot, IPHONE } = require('./scribe-helpers');
+const { sheetGone, chooseNote, countRecorders, recording, scribeServer, shot, IPHONE } = require('./scribe-helpers');
 
 test.use(IPHONE);
 
@@ -461,6 +461,7 @@ test('the launcher: Choose a note in the website\'s groups, a sub-choice in two 
   await shot(page, '02-choose-a-note');
   // A sub-choice picks the type and the sub-choice at once.
   await page.getByLabel('SOAP Note, Subjective Only', { exact: true }).click();
+  await sheetGone(page);
   await expect(page.getByLabel('Note: SOAP Note. Change')).toBeVisible();
   await expect(page.getByLabel('Subjective Only', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Dictate', { exact: true })).toBeVisible();

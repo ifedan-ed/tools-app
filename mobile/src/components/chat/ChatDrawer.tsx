@@ -28,7 +28,7 @@ import {
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/lib/api";
 import { groupChats, searchChats } from "@/lib/chatGroups";
@@ -89,7 +89,9 @@ export function ChatDrawer({ open, docked, current, onClose, onClosed, onPick, o
   onDeleted?: (chat: ChatRef) => void;
 }) {
   const { width: screen } = useWindowDimensions();
-  const width = docked ? SIDEBAR_PT : drawerWidth(screen);
+  // A folding iPhone's clock strip can be on the left (beside another app); docked, the screen keeps clear of it.
+  const { left } = useSafeAreaInsets();
+  const width = docked ? SIDEBAR_PT : drawerWidth(screen) + left;
   const reduce = useReduceMotion();
   const [shown, setShown] = useState(open);
   const [x] = useState(() => new Animated.Value(open ? 0 : -width));
@@ -132,7 +134,7 @@ export function ChatDrawer({ open, docked, current, onClose, onClosed, onPick, o
             <Animated.View style={[StyleSheet.absoluteFill, st.scrim, { opacity: scrim }]}>
               <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Close chats" testID="drawer-scrim" />
             </Animated.View>
-            <Animated.View {...pan.panHandlers} style={[st.panel, { width, transform: [{ translateX: x }] }]}
+            <Animated.View {...pan.panHandlers} style={[st.panel, { width, paddingLeft: left, transform: [{ translateX: x }] }]}
               accessibilityViewIsModal onAccessibilityEscape={onClose} testID="chats-drawer">
               {body}
             </Animated.View>

@@ -16,7 +16,7 @@ import { api } from "@/lib/api";
 import { dictateKey } from "@/lib/dictation";
 import { when } from "@/lib/format";
 import { htmlToText } from "@/lib/html";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 import type { Note } from "@/lib/types";
 
 type Trashed = Note & { deleted_at?: string | null };
@@ -54,7 +54,7 @@ export default function Notes() {
   };
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Notes" right={
         <View style={st.actions}>
           <Pressable style={st.mic} onPress={() => { tap(); router.push({ pathname: "/note/[id]", params: { id: "new", dictate: dictateKey() } }); }} accessibilityLabel="Dictate a note">
@@ -76,7 +76,7 @@ export default function Notes() {
         </View>
       </View>
       {!list.data ? (list.error ? <ErrorBox message={(list.error as Error).message} onRetry={() => list.refetch()} /> : <Loading />) : (
-        <KeyboardScroll contentContainerStyle={{ padding: gutter, paddingTop: 4, gap: 10, paddingBottom: 30 }}>
+        <KeyboardScroll contentContainerStyle={{ ...page, padding: gutter, paddingTop: 4, gap: 10, paddingBottom: 30 }}>
           {!shown.length ? <Empty icon={pane === "trash" ? "trash" : "note"} title={q ? "Nothing matches" : pane === "trash" ? "Trash is empty" : "No notes yet"} /> : null}
           {pane === "notes" ? shown.map((n) => (
             <Pressable key={n.id} style={({ pressed }) => [st.card, pressed && { opacity: 0.9 }]} onPress={() => { tap(); router.push({ pathname: "/note/[id]", params: { id: String(n.id) } }); }}>

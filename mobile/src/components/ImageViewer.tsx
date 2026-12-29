@@ -57,12 +57,14 @@ export function ImageViewer({ image, onClose, onDismiss, closeLabel }: {
   // Android's back button steps back one layer: the stage, then the viewer.
   const back = () => (staged ? setStaged(false) : close());
   const insets = useSafeAreaInsets();
-  const top = { top: insets.top + 8 };
+  // Clear of the clock: at the top, or down one side on a folding iPhone.
+  const top = { top: insets.top + 8, right: insets.right + 12 };
+  const sides = { paddingLeft: insets.left, paddingRight: insets.right };
   return (
     <Modal visible={!!image} transparent animationType="fade" onRequestClose={back} onDismiss={onDismiss}>
       {/* A toast of its own: the app's is drawn under a modal, out of sight. */}
       <ToastHost>
-        <View style={st.viewer} testID="image-viewer">
+        <View style={[st.viewer, { paddingLeft: insets.left + 12, paddingRight: insets.right + 12 }]} testID="image-viewer">
           {image?.zoom ? (
             <View style={{ flex: 1 }}><ZoomableImage key={image.uri} uri={image.uri} headers={image.headers} label={image.label} onTap={close} /></View>
           ) : (
@@ -73,7 +75,7 @@ export function ImageViewer({ image, onClose, onDismiss, closeLabel }: {
           {image?.jobId ? <ShareButton jobId={image.jobId} busy={sharing} onBusy={setSharing} /> : null}
           {/* The viewer's own buttons step aside under the stage, so its × is the only one there. */}
           {image && !staged ? (
-            <Pressable onPress={() => setStaged(true)} style={[st.x, st.plus, image.zoom && st.xOver, top]} hitSlop={6} accessibilityRole="button"
+            <Pressable onPress={() => setStaged(true)} style={[st.x, image.zoom && st.xOver, top, { right: insets.right + 64 }]} hitSlop={6} accessibilityRole="button"
               accessibilityLabel="Zoom in" testID="image-viewer-stage">
               <Icon name="plus" size={22} color="#fff" />
             </Pressable>
@@ -85,7 +87,7 @@ export function ImageViewer({ image, onClose, onDismiss, closeLabel }: {
             </Pressable>
           )}
           {image && staged ? (
-            <View style={st.stage} testID="image-stage">
+            <View style={[st.stage, sides]} testID="image-stage">
               <ZoomableImage key={image.uri} uri={image.uri} headers={image.headers} label={image.label} max={STAGE_MAX_SCALE} testID="stage-image" />
               <Pressable onPress={() => setStaged(false)} style={[st.x, st.xOver, top]} hitSlop={6} accessibilityRole="button" accessibilityLabel="Close">
                 <Icon name="x" size={22} color="#fff" />
@@ -122,8 +124,6 @@ const st = StyleSheet.create({
   bar: { paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 14, alignItems: "center" },
   // Over a zoomed figure (often white) × needs a darker disc to be seen.
   xOver: { backgroundColor: "rgba(17,24,39,0.6)" },
-  // + sits left of ×, a 44pt disc and a gap away.
-  plus: { right: 64 },
   // Edge to edge over the viewer (its padding and the Share bar), darker, so the picture is all there is.
   stage: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(0,0,0,0.94)" },
   x: { position: "absolute", right: 12, width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.14)" },

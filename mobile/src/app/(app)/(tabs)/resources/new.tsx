@@ -18,7 +18,7 @@ import { KeyboardScroll } from "@/components/KeyboardRoom";
 import { Picker } from "@/components/Sheet";
 import { Button, ErrorBox, useToast } from "@/components/ui";
 import { generateResource, NO_EXTRAS, resourceOptions, type Sources } from "@/lib/resources";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 export default function NewResource() {
   const qc = useQueryClient();
@@ -66,9 +66,9 @@ export default function NewResource() {
   };
 
   return (
-    <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="New resource" />
-      <KeyboardScroll contentContainerStyle={{ padding: gutter, gap: 16, paddingBottom: 30 }}>
+      <KeyboardScroll contentContainerStyle={{ ...page, padding: gutter, gap: 16, paddingBottom: 30 }}>
         {options.error && !o ? <ErrorBox message={(options.error as Error).message} onRetry={() => options.refetch()} /> : null}
         <View style={{ gap: 6 }}>
           <Text style={st.label}>Topic</Text>

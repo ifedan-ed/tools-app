@@ -16,7 +16,7 @@ export function ModelMenu({ open, configured, choices, model, onChoose, onClose 
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close the model menu" />
-      <View style={[st.card, { top: insets.top + 50 }]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="model-menu">
+      <View style={[st.card, { top: insets.top + 50, left: insets.left + 48 }]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="model-menu">
         <Text style={st.label}>Model</Text>
         <Row title="Default" sub={configured ? `${configured} · chosen by your admin` : "Chosen by your admin"} on={!model} onPress={() => onChoose("")} />
         {choices.length ? <Text style={[st.label, { marginTop: 4 }]}>Other models</Text> : null}

@@ -7,7 +7,7 @@ import { Header } from "@/components/Header";
 import { ReadingText } from "@/components/ReadingText";
 import { Chip } from "@/components/ui";
 import equipment from "@/reference/equipment.json";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 const GROUPS = equipment.ageGroups as Record<string, Record<string, string>>;
 const FIELDS: [string, string][] = [
@@ -21,9 +21,9 @@ export default function Equipment() {
   const [key, setKey] = useState(keys[3] || keys[0]);
   const g = GROUPS[key];
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Equipment sizes" />
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ ...page, padding: gutter, gap: 12, paddingBottom: 40 }}>
         <View style={st.chips}>{keys.map((k) => <Chip key={k} label={GROUPS[k].label} on={k === key} onPress={() => setKey(k)} />)}</View>
         <View style={st.card}>
           <Text style={st.title}>{g.label}</Text>

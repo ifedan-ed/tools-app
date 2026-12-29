@@ -34,7 +34,7 @@ import { buildList, retentionDays, type Row } from "@/lib/scribe/groups";
 import { notePage } from "@/lib/scribe/routes";
 import { draftForEncounter, saveNow, saveWaiting } from "@/lib/scribe/save";
 import { useScribeItems } from "@/lib/scribe/store";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 export default function Scribe() {
   const toast = useToast();
@@ -106,7 +106,7 @@ export default function Scribe() {
   );
 
   return (
-    <SafeAreaView edges={["top"]} style={st.screen}>
+    <SafeAreaView edges={["top", "left", "right"]} style={st.screen}>
       {searching ? (
         <View>
           <View style={st.searchRow}>
@@ -182,15 +182,15 @@ export default function Scribe() {
 
 const st = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  titleRow: { height: 52, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: gutter },
+  titleRow: { ...page, height: 52, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: gutter },
   h1: { flex: 1, color: colors.navy, fontSize: 28, fontWeight: "800", letterSpacing: -0.4 },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
-  searchRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter, paddingTop: 6, paddingBottom: 8 },
+  searchRow: { ...page, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: gutter, paddingTop: 6, paddingBottom: 8 },
   searchField: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, height: 44, borderRadius: 12, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12 },
   searchInput: { flex: 1, height: 42, fontSize: 16, color: colors.text },
   cancel: { color: colors.primary, fontSize: 16, fontWeight: "700" },
   chips: { gap: 8, paddingHorizontal: gutter, paddingBottom: 6 },
-  body: { paddingBottom: 24 },
+  body: { ...page, paddingBottom: 24 },
   group: { color: colors.muted, fontSize: 13, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase", paddingHorizontal: gutter, paddingTop: 18, paddingBottom: 8 },
   card: { marginHorizontal: gutter, backgroundColor: colors.card, borderRadius: 14, borderWidth: 1, borderColor: colors.line, overflow: "hidden" },
   offline: { margin: gutter, marginBottom: 0, padding: 12, borderRadius: 12, backgroundColor: colors.warnBg },

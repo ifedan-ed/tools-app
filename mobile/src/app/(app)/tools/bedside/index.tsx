@@ -12,7 +12,7 @@ import { KeyboardScroll } from "@/components/KeyboardRoom";
 import { tap } from "@/components/ui";
 import { AREAS, bedsideWeight } from "@/lib/bedside";
 import { calc } from "@/lib/calc";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 export default function Bedside() {
   const [weight, setWeightText] = useState(bedsideWeight.get);
@@ -26,9 +26,9 @@ export default function Bedside() {
   const estimate = ageMonths != null ? calc.estimateWeightFromAgeMonths(ageMonths) : null;
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Bedside" />
-      <KeyboardScroll contentContainerStyle={{ padding: gutter, gap: 14, paddingBottom: 40 }}>
+      <KeyboardScroll contentContainerStyle={{ ...page, padding: gutter, gap: 14, paddingBottom: 40 }}>
         <View style={st.box}>
           <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 10 }}>
             <Field label="Weight" value={weight} onChange={setWeight} unit="kg" />

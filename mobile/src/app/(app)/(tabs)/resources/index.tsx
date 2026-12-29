@@ -14,7 +14,7 @@ import { api } from "@/lib/api";
 import { when } from "@/lib/format";
 import { dismissJob, kindLabel, resourceJobs, jobNotices, type ResourceJob } from "@/lib/resources";
 import { isBusy, listUploads, UPLOADS_KEY } from "@/lib/uploads";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 import type { Resource } from "@/lib/types";
 
 export default function Resources() {
@@ -52,7 +52,7 @@ export default function Resources() {
   }, [q.data, needle]);
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={st.head}>
         <Text style={st.h1}>My Resources</Text>
         <Pressable style={st.add} onPress={() => { tap(); router.push("/resources/new"); }} accessibilityLabel="New resource">
@@ -66,7 +66,7 @@ export default function Resources() {
         <FlatList
           data={rows}
           keyExtractor={(r) => String(r.id)}
-          contentContainerStyle={{ padding: gutter, gap: 10, paddingBottom: 40 }}
+          contentContainerStyle={{ ...page, padding: gutter, gap: 10, paddingBottom: 40 }}
           refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={() => { q.refetch(); jobs.refetch(); }} tintColor={colors.primary} />}
           ListHeaderComponent={
             <View style={{ gap: 10 }}>

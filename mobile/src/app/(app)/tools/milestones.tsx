@@ -11,7 +11,7 @@ import { ReadingText } from "@/components/ReadingText";
 import { Chip } from "@/components/ui";
 import BUILT_IN from "@/reference/milestones.json";
 import { api } from "@/lib/api";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 type Data = Record<string, Record<string, string[]>>;
 
@@ -34,9 +34,9 @@ export default function Milestones() {
   const [picked, setPicked] = useState<string | null>(null);
   const age = picked && ages.includes(picked) ? picked : ages[0];
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Milestones" />
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ ...page, padding: gutter, gap: 12, paddingBottom: 40 }}>
         <View style={st.chips}>{ages.map((a) => <Chip key={a} label={a} on={a === age} onPress={() => setPicked(a)} />)}</View>
         <Text style={st.age}>{age}</Text>
         {Object.entries(data[age] || {}).map(([domain, items]) => (

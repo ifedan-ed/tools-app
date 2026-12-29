@@ -8,7 +8,7 @@ import { Header } from "@/components/Header";
 import { ReadingText } from "@/components/ReadingText";
 import { Chip, Segmented } from "@/components/ui";
 import guide from "@/reference/pe-guide.json";
-import { colors, gutter } from "@/lib/theme";
+import { colors, gutter, page } from "@/lib/theme";
 
 type Step = { label: string; method: string; normal: string };
 type Component = { name: string; significance?: string; pearl?: string; steps: Step[] };
@@ -26,9 +26,9 @@ export default function Exam() {
   const [sys, setSys] = useState<Sys>("resp");
   const system = AGES[age][sys];
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Header title="Exam guide" />
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: 12, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={{ ...page, padding: gutter, gap: 12, paddingBottom: 40 }}>
         <View style={st.chips}>{ages.map((k) => <Chip key={k} label={AGES[k].label.replace(/\s*\(.*\)$/, "")} on={k === age} onPress={() => setAge(k)} />)}</View>
         <Segmented value={sys} onChange={setSys} options={[["resp", "Chest"], ["cv", "Heart"], ["neuro", "Neuro"], ["msk", "MSK"]]} />
         <Text style={st.ageLabel}>{AGES[age].label}</Text>

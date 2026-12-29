@@ -48,6 +48,10 @@ export const colors = {
 export const gutter = 16;
 export const radius = 12;
 
+/** A page's content on a wide window (a folding iPhone opened, an iPad): no wider than reads well, in the
+ * middle. On a phone it changes nothing. For a page's contentContainerStyle, and the bars beneath it. */
+export const page = { width: "100%", maxWidth: 720, alignSelf: "center" } as const;
+
 export const shadow = {
   shadowColor: "#111827",
   shadowOpacity: 0.06,

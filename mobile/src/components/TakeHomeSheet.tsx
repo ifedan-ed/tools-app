@@ -104,7 +104,7 @@ export function TakeHomeSheet({ visible, answer, onClose }: { visible: boolean; 
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView edges={["top", "bottom"]} style={{ flex: 1, backgroundColor: colors.card }} testID="takehome-sheet">
+      <SafeAreaView edges={["top", "bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.card }} testID="takehome-sheet">
         <View style={st.head}>
           <Text style={st.h1} accessibilityRole="header">Patient take home</Text>
           <Pressable onPress={onClose} style={st.close} accessibilityRole="button" accessibilityLabel="Close"><Icon name="x" size={22} /></Pressable>
